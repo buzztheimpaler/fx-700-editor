@@ -89,7 +89,7 @@ swift run SX700Editor      # opens the app
    approved Stage 3 restore, SHA-256 `1d12889d…`, read back identical to the clean dump). Previously: WRITE (store) from the plugin with the new look
    hasn't been run on the unit since the redesign (it was tested in the app in Stage 3).
 4. **Housekeeping:** ~~git~~ done 2026-11-26: the folder is a local git repository (branch `main`, no remote; commits use a placeholder name set only in this repo; `.venv` and build folders are ignored). The plugin's slot
-   backups and send log can be copied into `backups/` with UTILITY > Export.
+   backup and send log were copied into `backups/plugin/` on 2026-11-26 (later ones: UTILITY > Export).
 
 Where things stand: the plugin (SX-700 Editor, in Logic) reads, edits live in SEND, renames, selects, stores with
 backup and confirmation, and shows the patch number. It's built and validated (30 tests, auval). Every stored patch
