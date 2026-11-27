@@ -472,3 +472,23 @@ private struct Golden: Decodable {
     // a single-entry table DT1 (which the unit ignores) is never sent
     #expect(!Messages.isAllowedToSend(bytes("F0 41 00 7A 12 60 04 1C 24 5C F7")))
 }
+
+@Test func harmonistUserDisplay() throws {
+    let dump = try loadDump()
+    // U91 "MINOR CHORD": table +7 / +3 against intervals +3rd / -3rd; the unit showed USER for both voices
+    let u91 = try #require(dump.patch(91))
+    #expect(Harmonist.showsUser(u91, voice: 0) && Harmonist.showsUser(u91, voice: 1))
+    // tables that match their intervals (U19 3rds in C major, U72 and U11 octaves)
+    for n in [11, 19, 72] {
+        let p = try #require(dump.patch(n))
+        #expect(!Harmonist.showsUser(p, voice: 0) && !Harmonist.showsUser(p, voice: 1), "U\(n)")
+    }
+    // the table the unit wrote on U91 for Invl1 +4th (read back 2026-11-26) matches, and the display showed "+ 4th"
+    let rq = SysEx.split([UInt8](try Data(contentsOf: root.appendingPathComponent(
+        "backups/SX-700_rq1_temporary_size588_20261126-190622.syx"))))
+    var a = PatchAssembler(base: .temporaryBulk)
+    for m in rq { a.add(DT1(m)!) }
+    let after = try #require(a.patch)
+    #expect(!Harmonist.showsUser(after, voice: 0) && Harmonist.showsUser(after, voice: 1))
+    #expect(Harmonist.offset(degree: 5, interval: 17, scale: 1) == 6)          // A♭ up a 4th in C minor = D
+}

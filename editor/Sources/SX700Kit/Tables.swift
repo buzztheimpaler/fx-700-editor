@@ -77,6 +77,14 @@ public enum ValueFormat: Equatable {
         return nil
     }
 
+    /// Few named choices (on/off, mode names, key notes): shown as a menu over the parameter's range.
+    public var isChoice: Bool {
+        switch self {
+        case .onOff, .choices, .keyNote, .pitchShifterChoice: return true
+        default: return false
+        }
+    }
+
     public static let keyNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
     public static let noteValues = ["...", "<1/4", "1/4", "1/3", "3/8", "1/2", "2/3", "3/4", "1.0"]

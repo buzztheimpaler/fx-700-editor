@@ -195,8 +195,7 @@ public struct ContentView: View {
             }
             ForEach(0..<3, id: \.self) { ControlAssignView(assign: $0, patch: p) }
             Text(c1 ? "C1 merges Delay and Modulation, so its algorithm and order can't be changed here."
-                 : "Choosing an effect for a unit swaps it with the unit that had it. The algorithm decides how the "
-                   + "five units are wired (manual pp. 24-26). The unit's screen catches up when it's redrawn.")
+                 : "Picking an effect for a unit swaps it with the unit that had it.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .font(.body.monospaced())
@@ -236,6 +235,11 @@ public struct ContentView: View {
             TypePicker(block: "MOD", current: type, name: Modulation.typeName(type))
             ForEach(specs) { spec in
                 ParamRow(spec: spec)
+                if (type == 3 || type == 6), spec.name.hasPrefix("Invl"), let v = Int(spec.name.dropFirst(4)),
+                   Harmonist.showsUser(p, voice: v - 1) {
+                    Text("The unit shows USER here: the scale table no longer matches this interval.")
+                        .font(.caption).foregroundStyle(.secondary).padding(.leading, 128)
+                }
                 if (spec.name == "PsDetct" || spec.name == "PsSrc") && !mono {
                     Text("The unit shows \(spec.name) as \"...\" unless PsMode is Mono.")
                         .font(.caption).foregroundStyle(.secondary)
@@ -308,12 +312,13 @@ struct ParamRow: View {
     var body: some View {
         let raw = model.value(spec)
         let outside = !spec.range.contains(raw)
+        let menu = spec.format.menuCodes ?? (spec.format.isChoice && spec.range.count <= 16 ? Array(spec.range) : nil)
         HStack {
             Text(spec.name).font(.body.monospaced()).lineLimit(1).frame(width: 120, alignment: .leading)
             if spec.readOnly {
                 Text("reserved, not editable").font(.caption).foregroundStyle(.secondary)
                 Spacer()
-            } else if let codes = spec.format.menuCodes {
+            } else if let codes = menu {
                 Picker("", selection: Binding(get: { raw }, set: { model.set(spec, $0) })) {
                     ForEach(codes.contains(raw) ? codes : [raw] + codes, id: \.self) { Text(spec.format.display($0)).tag($0) }
                 }
@@ -324,7 +329,8 @@ struct ParamRow: View {
                                   set: { model.set(spec, Int($0.rounded())) }),
                    in: Double(spec.range.lowerBound)...Double(spec.range.upperBound))   // no step: avoids tick marks
             }
-            Text(spec.format.display(raw) + (outside ? "  (stored \(raw), outside \(spec.range.lowerBound)–\(spec.range.upperBound))" : ""))
+            // a menu already shows its value; repeat it only if it's outside the range
+            Text(menu != nil && !outside ? "" : spec.format.display(raw) + (outside ? "  (stored \(raw), outside \(spec.range.lowerBound)–\(spec.range.upperBound))" : ""))
                 .font(.body.monospaced()).frame(width: 230, alignment: .trailing)
                 .foregroundStyle(outside ? .orange : .primary)
         }
@@ -395,7 +401,7 @@ struct ControlAssignView: View {
         VStack(alignment: .leading, spacing: 4) {
             Divider().padding(.vertical, 2)
             HStack(spacing: 8) {
-                Text("C\(assign + 1) Target").frame(width: 120, alignment: .leading)
+                Text("Control \(assign + 1)").frame(width: 120, alignment: .leading)
                 if canSendTarget {
                     Picker("", selection: Binding(get: { target }, set: { model.setControlTarget(assign: assign, to: $0) })) {
                         if tspec == nil { Text(ControlAssign.targetName(target) + " (not in this patch)").tag(target) }
@@ -410,28 +416,27 @@ struct ControlAssignView: View {
                 } else {
                     Text(ControlAssign.targetName(target))
                 }
-                Text(source == -1 ? "off (no source)" : "").font(.caption).foregroundStyle(.secondary)
-            }
-            if let t = tspec {
-                ParamRow(spec: spec(1, t.range, t.format))
-                ParamRow(spec: spec(2, t.range, t.format))
-            } else {
-                Text("Min \(patch.word(o(1)))  Max \(patch.word(o(2)))  (the target isn't in this patch's current effect types)")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            HStack(spacing: 8) {
-                Text("Source").frame(width: 120, alignment: .leading)
+                Text("from").foregroundStyle(.secondary)
                 let codes = ControlAssign.sourceCodes
                 Picker("", selection: Binding(get: { source }, set: { model.set(spec(3, -1...100, .plain), $0) })) {
                     ForEach(codes.contains(source) ? codes : [source] + codes, id: \.self) { Text(ControlAssign.sourceName($0)).tag($0) }
                 }
                 .labelsHidden().frame(width: 120)
-                Text("Mode").frame(width: 50, alignment: .trailing)
+                Text("mode").foregroundStyle(.secondary)
                 Picker("", selection: Binding(get: { mode }, set: { model.set(spec(4, 0...1, .plain), $0) })) {
                     ForEach(0..<2, id: \.self) { Text(ControlAssign.modes[$0]).tag($0) }
                     if !(0...1).contains(mode) { Text("? (\(mode))").tag(mode) }
                 }
                 .labelsHidden().frame(width: 100)
+            }
+            if source != -1 {          // Min and Max only matter once a controller is assigned
+                if let t = tspec {
+                    ParamRow(spec: spec(1, t.range, t.format))
+                    ParamRow(spec: spec(2, t.range, t.format))
+                } else {
+                    Text("Min \(patch.word(o(1)))  Max \(patch.word(o(2)))  (the target isn't in this patch's current effect types)")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -455,7 +460,7 @@ struct ScaleTableView: View {
             Grid(alignment: .center, horizontalSpacing: 3, verticalSpacing: 3) {
                 GridRow {
                     Text("").gridColumnAlignment(.leading)
-                    ForEach(Self.notes, id: \.self) { Text($0).font(.caption.monospaced()) }
+                    ForEach(Self.notes, id: \.self) { Text($0).font(.caption.monospaced()).frame(width: 34) }
                     Text("")
                 }
                 ForEach(0..<4, id: \.self) { r in
@@ -463,13 +468,14 @@ struct ScaleTableView: View {
                         Text(rows[r]).font(.caption.monospaced())
                         ForEach(0..<12, id: \.self) { c in
                             let i = r * 12 + c, raw = patch.scaleEntry(i)
-                            Menu(label(raw)) {
+                            Menu {
                                 ForEach((0...48).reversed(), id: \.self) { v in
                                     Button(label(v)) { model.setScaleEntries([i], to: v) }
                                 }
+                            } label: {
+                                Text(label(raw)).font(.caption.monospaced()).frame(width: 34)
                             }
-                            .menuStyle(.borderlessButton).menuIndicator(.hidden)
-                            .font(.caption.monospaced()).frame(width: 34)
+                            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().frame(width: 34)
                             .disabled(!canSend)
                         }
                         Menu("all") {
@@ -482,11 +488,8 @@ struct ScaleTableView: View {
                     }
                 }
             }
-            Text("The Harmonist always plays this table; the unit shows an interval as USER when the table differs from "
-                 + "what that interval gives. Changing Scale, Key or an Interval rewrites that voice's rows (the editor "
-                 + "reads them back). Each table change sends the whole patch, since the unit ignores single entries."
-                 + (fourVoice ? "" : " For 2 voices, the V row is used when a note is higher than the one before it, "
-                    + "the v row when it's lower (manual p. 32; checked with a tuner on U91)."))
+            Text("The Harmonist plays this table. Changing Scale, Key or an Interval rewrites that voice's rows."
+                 + (fourVoice ? "" : " Rising rows follow a higher note, falling rows a lower one."))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

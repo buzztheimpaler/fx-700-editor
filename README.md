@@ -92,7 +92,7 @@ swift run SX700Editor      # opens the app
    backup and send log were copied into `backups/plugin/` on 2026-11-26 (later ones: UTILITY > Export).
 
 Where things stand: the plugin (SX-700 Editor, in Logic) reads, edits live in SEND, renames, selects, stores with
-backup and confirmation, and shows the patch number. It's built and validated (30 tests, auval). Every stored patch
+backup and confirmation, and shows the patch number. It's built and validated (31 tests, auval). Every stored patch
 on the unit matches the clean backup (U128 restored exactly after the WRITE check, read back identical); U8 is selected.
 
 **Done**

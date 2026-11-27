@@ -138,7 +138,15 @@ public final class EditorModel: ObservableObject {
     static let pages = ["COMMON", "LEVEL", "EQ", "MOD", "DELAY", "REVERB", "RSS"]
     @Published var showUtility = false
     /// Which stored patch the editor shows, when known (for the LCD's big patch number).
-    @Published private(set) var shownRef: Writes.PatchRef?
+    @Published private(set) var shownRef: Writes.PatchRef? {
+        didSet {   // the patch box next to the display follows the patch shown
+            switch shownRef {
+            case .user(let n): selectIsPreset = false; selectNumber = n
+            case .preset(let n): selectIsPreset = true; selectNumber = n
+            case nil: break
+            }
+        }
+    }
     private var pendingSelectRef: Writes.PatchRef?
 
     // Stage 3: select and store
