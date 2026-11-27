@@ -274,11 +274,11 @@ struct FrontPanel: View {
             knobCluster
             bankCluster
             VStack(spacing: 0) {
-                // RELOAD sits where BYPASS is on the unit (level with the EFFECT PARAMETER buttons); it re-reads the
-                // patch now playing without flipping the rocker. UTILITY is level with COMMON ... WRITE.
-                PanelButton(title: "RELOAD", help: "Read the patch now playing again (works in READ and SEND; "
-                            + "reading changes nothing on the unit)") {
-                    model.read(.temporary)
+                // BYPASS where it is on the unit (level with the EFFECT PARAMETER buttons). Reloading moved to the
+                // knob's push. UTILITY is level with COMMON ... WRITE.
+                PanelButton(title: "BYPASS", lit: model.bypassOn,
+                            help: "Bypass the unit (not active yet: needs a test on the unit)") {
+                    model.toggleBypass()
                 }
                 .padding(.top, FrontPanel.topRowInset)
                 .frame(height: FrontPanel.secondRowY, alignment: .top)
@@ -393,7 +393,7 @@ struct FrontPanel: View {
     private var knobCluster: some View {
         VStack(spacing: 0) {
             VStack(spacing: 2) {
-                PanelKnob(value: $model.selectNumber) { model.selectOnUnit() }
+                PanelKnob(value: $model.selectNumber) { model.knobPush() }
                 Text("NUMBER / VALUE").font(Panel.labelFont).foregroundStyle(Panel.label)
                 Text("ENTER (PUSH)").font(Panel.labelFont).foregroundStyle(Panel.label)
             }

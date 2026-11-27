@@ -61,7 +61,8 @@ swift run SX700Editor      # opens the app
 ## Where we left off (2026-11-26)
 
 **Pick up here (next session):**
-0. **Next, in this order:** (a) the owner's notes on the UI after the 2026-11-26 review (menus, USER note, one-row
+0. **2026-11-27, the owner's UI notes (done, plugin rebuilt, 32 tests, auval):** the manual's full names everywhere (parameters, types, sources, values); notes in their own style (icon, colour, box, bigger text); darker LCD background; scale-table cells are dropdowns; "Scale Table From" (was TblSrc?) shows the source patch; the project no longer keeps a patch (a setting saved from the plugin's own settings menu does, and loading it offers the patch); pushing the knob reloads the patch shown or selects the number; RELOAD replaced by BYPASS (not active: needs a test, booklet Table 1 BYPASS at system offset 00 00 02); algorithm diagrams from the manual pp. 24-26 on COMMON; menus follow the A/B algorithm type rules (manual p. 26). **Open:** the unit stopped answering MIDI on 2026-11-27 (no reply to reads from the plugin or the Python tools): check power, cables, interface routing, Device ID.
+0b. **Earlier plan:** (a) the owner's notes on the UI after the 2026-11-26 review (menus, USER note, one-row
    control assigns; screenshots `docs/screenshots/after_review_*.png`); (b) **Logic automation**: SX-700 settings as
    plugin parameters Logic can automate (decide which settings, send rate, what happens on a patch change).
    Then perhaps a patch librarian. Every item below is done. The plugin was rebuilt with the review changes
@@ -98,7 +99,7 @@ swift run SX700Editor      # opens the app
    backup and send log were copied into `backups/plugin/` on 2026-11-26 (later ones: UTILITY > Export).
 
 Where things stand: the plugin (SX-700 Editor, in Logic) reads, edits live in SEND, renames, selects, stores with
-backup and confirmation, and shows the patch number. It's built and validated (31 tests, auval). Every stored patch
+backup and confirmation, and shows the patch number. It's built and validated (32 tests, auval). Every stored patch
 on the unit matches the clean backup (U128 restored exactly after the WRITE check, read back identical); U8 is selected.
 
 **Done**

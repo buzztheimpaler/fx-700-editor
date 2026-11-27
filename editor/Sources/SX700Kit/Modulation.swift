@@ -30,8 +30,9 @@ public enum Modulation {
     private static func fine(_ i: Int) -> P { ("Fine\(i)", 0...100, .fine) }        // -50 - +50
     private static func voices(_ count: Int) -> [P] { (1...count).flatMap { [n("Lvl-\($0)"), pan("Pan-\($0)")] } }
     private static func shifts(_ count: Int) -> [P] { (1...count).flatMap { [pcrm($0), fine($0)] } }
-    /// Booklet: "Reserved". Python calls it "TblSrc?". Shown, never edited.
-    private static let reserved: P = ("TblSrc?", 0...0, .plain)
+    /// Booklet: "Reserved". Python calls it "TblSrc?". The manual's "Scale Table" source patch (p. 32): the unit writes
+    /// the playing patch's number here on loading (U91 read 91; stored 0). Shown, never edited.
+    private static let reserved: P = ("TblSrc?", 0...0, .tableSource)
 
     private static let lists: [Int: [P]] = [
         0: [input, n("Rate"), n("Depth"), ("CH-PD", 0...500, .tenthsMs), ("LFO", 0...1, twoLFO), phase,

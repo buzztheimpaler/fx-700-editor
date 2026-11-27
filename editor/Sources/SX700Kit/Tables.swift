@@ -69,6 +69,7 @@ public enum ValueFormat: Equatable {
     case pitchShifterChoice([String])  // shown only in Mode = Mono (U2, U78); text notes that
     case azimuth                     // booklet Table 20: 30 = "0", 6 degrees per step, R positive
     case elevation                   // booklet Table 21: 3 = "0", 18 degrees per step
+    case tableSource                 // Harmonist "Scale Table" source patch: 0 = none stored, else the patch number
 
     /// Values offered in a menu instead of a slider (the valid codes have gaps). Booklet Table 15: tempo source
     /// 0 "...", 1 Manu, 2 CtlSW, 3 MIDI clock, then MIDI CC with CC = raw - 3 (CC1-31 at 4-34, CC64-95 at 67-98).
@@ -115,6 +116,7 @@ public enum ValueFormat: Equatable {
             let d = (raw - 30) * 6
             return d == 0 ? "0" : (d > 0 ? "R\(d)" : "L\(-d)")
         case .elevation: return raw == 3 ? "0" : String(format: "%+d", (raw - 3) * 18)
+        case .tableSource: return ""     // as the Python decoder (plain)
         case .delayTime: return Self.ms(raw)
         case .delayOrPsOut: return raw == 0 ? "PsOut" : Self.ms(raw)
         case .bpm: return "\(raw) BPM"
@@ -150,8 +152,21 @@ public enum ValueFormat: Equatable {
         }
     }
 
-    /// What a control should show: the formatted text, or the number itself for plain values.
+    /// What a control should show: the formatted text with the manual's words, or the number for plain values.
     public func display(_ raw: Int) -> String {
+        if case .tableSource = self {   // as the patch-number read numbers patches: 1-128 User, 129-255 Preset
+            switch raw {
+            case 0: return "This patch"
+            case 1...128: return String(format: "U%03d", raw)
+            case 129...255: return String(format: "P%03d", raw - 128)
+            default: return "\(raw)"
+            }
+        }
+        return Names.value(lcdDisplay(raw))
+    }
+
+    /// As the LCD shows it.
+    public func lcdDisplay(_ raw: Int) -> String {
         if case .level100 = self, raw > 100 { return "100" }   // what the unit shows; the row adds the stored value
         if case .pitchShifterChoice(let c) = self { return c.indices.contains(raw) ? c[raw] : "?" }
         let t = text(raw)
@@ -167,8 +182,12 @@ public struct ParamSpec: Identifiable, Equatable {
     /// Shown but not editable (e.g. a slot the booklet calls "Reserved").
     public var readOnly: Bool = false
     public var id: Int { offset }
+    /// The manual's full name, shown in the editor (`name` is the LCD's abbreviation, kept as the key).
+    public var label: String
 
-    public init(name: String, offset: Int, range: ClosedRange<Int>, format: ValueFormat, readOnly: Bool = false) {
+    public init(name: String, offset: Int, range: ClosedRange<Int>, format: ValueFormat, readOnly: Bool = false,
+                label: String? = nil) {
         self.name = name; self.offset = offset; self.range = range; self.format = format; self.readOnly = readOnly
+        self.label = label ?? Names.param(name)
     }
 }

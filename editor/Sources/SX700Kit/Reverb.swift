@@ -51,7 +51,8 @@ public enum Reverb {
     /// Parameters of a reverb type, with their offsets. Empty for an unknown type.
     public static func params(type: Int) -> [ParamSpec] {
         (lists[type] ?? []).enumerated().map { i, p in
-            ParamSpec(name: p.0, offset: firstParamOffset + 4 * i, range: p.1, format: p.2)
+            ParamSpec(name: p.0, offset: firstParamOffset + 4 * i, range: p.1, format: p.2,
+                      label: type == 6 && p.0 == "Depth" ? "Plate Depth" : nil)
         }
     }
 

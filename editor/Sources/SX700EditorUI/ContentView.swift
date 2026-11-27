@@ -90,7 +90,7 @@ public struct ContentView: View {
 
     private var statusBar: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(model.status).font(.caption).foregroundStyle(.secondary)
+            Text(model.status).font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)   // wraps instead of being cut off
             Spacer(minLength: 8)
             if let s = model.source {
@@ -120,7 +120,7 @@ public struct ContentView: View {
                     }
                 }
                 if let p = model.projectPatch {
-                    banner(color: .blue, text: "This project has a saved patch: \"\(p.nameLatin1.trimmingCharacters(in: .whitespaces))\". "
+                    banner(color: .blue, text: "The setting you loaded holds the patch \"\(p.nameLatin1.trimmingCharacters(in: .whitespaces))\". "
                            + "Nothing has been sent to the unit.") {
                         Button("Show in editor") { model.showProjectPatch() }
                         Button("Dismiss") { model.dismissProjectPatch() }
@@ -129,7 +129,7 @@ public struct ContentView: View {
                 if let p = model.patch {
                     if model.editsLocked {
                         Text("READ: the controls are locked so the editor matches the unit. Flip the rocker to SEND to edit live.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .note()
                     }
                     Group {
                     switch model.page {
@@ -163,22 +163,33 @@ public struct ContentView: View {
         let algo = Tables.algorithms.indices.contains(p.algorithm) ? Tables.algorithms[p.algorithm] : "?"
         let c1 = p.algorithm == 18
         let editable = !c1 && !model.storeBusy && (!model.editsGoToUnit || model.sendEnabled)
-        let short = [0: "EQ", 1: "DLY", 2: "REV", 3: "MOD", 4: "RSS"]
+        let short = [0: "EQ", 1: "Delay", 2: "Reverb", 3: "Modulation", 4: "RSS"]
         return page("COMMON") {
             LabeledContent("Name", value: "\"\(p.nameLatin1.trimmingCharacters(in: .whitespaces))\"")
             HStack(spacing: 8) {
-                Text("Algorithm").frame(width: 120, alignment: .leading)
+                Text("Algorithm").frame(width: LabelColumn.width, alignment: .leading)
                 if editable {
                     Picker("", selection: Binding(get: { p.algorithm }, set: { model.setAlgorithm($0) })) {
-                        ForEach(0..<18, id: \.self) { Text(Tables.algorithms[$0]).tag($0) }
+                        ForEach(0..<18, id: \.self) { a in
+                            Text(Tables.algorithms[a] + "  " + Algorithms.description(a)).tag(a)
+                                .disabled(Algorithms.conflict(p, algorithm: a) != nil)
+                        }
                     }
-                    .labelsHidden().frame(width: 90)
+                    .labelsHidden().fixedSize()
                 } else {
-                    Text(algo)
+                    Text(algo + "  " + Algorithms.description(p.algorithm))
                 }
             }
+            AlgorithmDiagram(algorithm: p.algorithm, units: p.units)
+                .padding(.leading, LabelColumn.width + 8).padding(.vertical, 4)
+            Text(Algorithms.family(p.algorithm) == .a
+                 ? "A algorithms: Modulation up to 2 Voices Pitch Shifter; every Delay type; RSS including Quad 3D."
+                 : Algorithms.family(p.algorithm) == .b
+                   ? "B algorithms: every Modulation type; Delay only Simple, 3 Tap, 4 Tap or Stereo; RSS without Quad 3D."
+                   : "C1: EQ, then Delay and Modulation combined (4 Tap Delay + 4 Voices Pitch Shifter), then Reverb and RSS side by side.")
+                .note().padding(.leading, LabelColumn.width + 8)
             HStack(spacing: 8) {
-                Text("Effect order").frame(width: 120, alignment: .leading)
+                Text("Effect order").frame(width: LabelColumn.width, alignment: .leading)
                 ForEach(0..<5, id: \.self) { unit in
                     if unit > 0 { Text("→").foregroundStyle(.secondary) }
                     if editable && p.units.allSatisfy({ (0...4).contains($0) }) {
@@ -186,7 +197,7 @@ public struct ContentView: View {
                                                       set: { model.placeEffector($0, inUnit: unit) })) {
                             ForEach(0..<5, id: \.self) { Text(short[$0]!).tag($0) }
                         }
-                        .labelsHidden().frame(width: 74)
+                        .labelsHidden().frame(width: 118)
                         .help("Unit \(unit + 1). Choosing an effect swaps it with the unit that had it.")
                     } else {
                         Text(short[p.units[unit]] ?? "?")
@@ -196,9 +207,8 @@ public struct ContentView: View {
             ForEach(0..<3, id: \.self) { ControlAssignView(assign: $0, patch: p) }
             Text(c1 ? "C1 merges Delay and Modulation, so its algorithm and order can't be changed here."
                  : "Picking an effect for a unit swaps it with the unit that had it.")
-                .font(.caption).foregroundStyle(.secondary)
+                .note()
         }
-        .font(.body.monospaced())
     }
 
     private func banner<Buttons: View>(color: Color, text: String, @ViewBuilder buttons: () -> Buttons) -> some View {
@@ -238,11 +248,11 @@ public struct ContentView: View {
                 if (type == 3 || type == 6), spec.name.hasPrefix("Invl"), let v = Int(spec.name.dropFirst(4)),
                    Harmonist.showsUser(p, voice: v - 1) {
                     Text("The unit shows USER here: the scale table no longer matches this interval.")
-                        .font(.caption).foregroundStyle(.secondary).padding(.leading, 128)
+                        .note().padding(.leading, 128)
                 }
                 if (spec.name == "PsDetct" || spec.name == "PsSrc") && !mono {
                     Text("The unit shows \(spec.name) as \"...\" unless PsMode is Mono.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .note()
                 }
             }
             if type == 3 || type == 6 { ScaleTableView(patch: p, fourVoice: type == 6) }
@@ -257,17 +267,17 @@ public struct ContentView: View {
             Toggle("On", isOn: Binding(get: { model.value(Delay.on) == 1 }, set: { model.set(Delay.on, $0 ? 1 : 0) }))
             TypePicker(block: "DELAY", current: type, name: Delay.typeName(type))
             if type == 1 {
-                Text("3Tap: Dly-2, Dly-3 and FbDly are percentages of Dly-1.").font(.caption).foregroundStyle(.secondary)
+                Text("3Tap: Dly-2, Dly-3 and FbDly are percentages of Dly-1.").note()
             }
             if type == 7 && tempoSource != 0 {
                 Text("C1 with a tempo source: the unit uses Tempo × Note, not the delay times stored here.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .note()
             }
             ForEach(specs) { spec in
                 ParamRow(spec: spec)
                 if Delay.displayDiffersFromStored(spec, tempoSource: tempoSource) {
                     Text("With a tempo source the unit shows \(spec.name) as delay time ÷ beat, not this stored value.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .note()
                 }
             }
         }
@@ -314,9 +324,10 @@ struct ParamRow: View {
         let outside = !spec.range.contains(raw)
         let menu = spec.format.menuCodes ?? (spec.format.isChoice && spec.range.count <= 16 ? Array(spec.range) : nil)
         HStack {
-            Text(spec.name).font(.body.monospaced()).lineLimit(1).frame(width: 120, alignment: .leading)
+            Text(spec.label).lineLimit(1).frame(width: LabelColumn.width, alignment: .leading).help(spec.name)
             if spec.readOnly {
-                Text("reserved, not editable").font(.caption).foregroundStyle(.secondary)
+                Text(spec.format.display(raw))
+                Text("set on the unit ([TBL] Edit, NUMBER knob)").note()
                 Spacer()
             } else if let codes = menu {
                 Picker("", selection: Binding(get: { raw }, set: { model.set(spec, $0) })) {
@@ -330,7 +341,7 @@ struct ParamRow: View {
                    in: Double(spec.range.lowerBound)...Double(spec.range.upperBound))   // no step: avoids tick marks
             }
             // a menu already shows its value; repeat it only if it's outside the range
-            Text(menu != nil && !outside ? "" : spec.format.display(raw) + (outside ? "  (stored \(raw), outside \(spec.range.lowerBound)–\(spec.range.upperBound))" : ""))
+            Text((menu != nil || spec.readOnly) && !outside ? "" : spec.format.display(raw) + (outside ? "  (stored \(raw), outside \(spec.range.lowerBound)–\(spec.range.upperBound))" : ""))
                 .font(.body.monospaced()).frame(width: 230, alignment: .trailing)
                 .foregroundStyle(outside ? .orange : .primary)
         }
@@ -401,30 +412,30 @@ struct ControlAssignView: View {
         VStack(alignment: .leading, spacing: 4) {
             Divider().padding(.vertical, 2)
             HStack(spacing: 8) {
-                Text("Control \(assign + 1)").frame(width: 120, alignment: .leading)
+                Text("Control \(assign + 1)").frame(width: LabelColumn.width, alignment: .leading)
                 if canSendTarget {
                     Picker("", selection: Binding(get: { target }, set: { model.setControlTarget(assign: assign, to: $0) })) {
-                        if tspec == nil { Text(ControlAssign.targetName(target) + " (not in this patch)").tag(target) }
+                        if tspec == nil { Text(Names.param(ControlAssign.targetName(target)) + " (not in this patch)").tag(target) }
                         ForEach(ControlAssign.Group.allCases, id: \.self) { g in
                             let codes = (0..<240).filter { ControlAssign.group($0) == g && ControlAssign.spec(forTarget: $0, in: patch) != nil }
                             if !codes.isEmpty {
-                                Section(g.rawValue) { ForEach(codes, id: \.self) { Text(ControlAssign.targetName($0)).tag($0) } }
+                                Section(g.rawValue) { ForEach(codes, id: \.self) { Text(Names.param(ControlAssign.targetName($0))).tag($0) } }
                             }
                         }
                     }
                     .labelsHidden().frame(width: 190)
                 } else {
-                    Text(ControlAssign.targetName(target))
+                    Text(Names.param(ControlAssign.targetName(target)))
                 }
                 Text("from").foregroundStyle(.secondary)
                 let codes = ControlAssign.sourceCodes
                 Picker("", selection: Binding(get: { source }, set: { model.set(spec(3, -1...100, .plain), $0) })) {
-                    ForEach(codes.contains(source) ? codes : [source] + codes, id: \.self) { Text(ControlAssign.sourceName($0)).tag($0) }
+                    ForEach(codes.contains(source) ? codes : [source] + codes, id: \.self) { Text(Names.value(ControlAssign.sourceName($0))).tag($0) }
                 }
                 .labelsHidden().frame(width: 120)
                 Text("mode").foregroundStyle(.secondary)
                 Picker("", selection: Binding(get: { mode }, set: { model.set(spec(4, 0...1, .plain), $0) })) {
-                    ForEach(0..<2, id: \.self) { Text(ControlAssign.modes[$0]).tag($0) }
+                    ForEach(0..<2, id: \.self) { Text(Names.value(ControlAssign.modes[$0])).tag($0) }
                     if !(0...1).contains(mode) { Text("? (\(mode))").tag(mode) }
                 }
                 .labelsHidden().frame(width: 100)
@@ -435,7 +446,7 @@ struct ControlAssignView: View {
                     ParamRow(spec: spec(2, t.range, t.format))
                 } else {
                     Text("Min \(patch.word(o(1)))  Max \(patch.word(o(2)))  (the target isn't in this patch's current effect types)")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .note()
                 }
             }
         }
@@ -449,48 +460,44 @@ struct ScaleTableView: View {
     let fourVoice: Bool
 
     private static let notes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
-    private var rows: [String] { fourVoice ? ["Voice 1", "Voice 2", "Voice 3", "Voice 4"] : ["1V ↑ rising", "1v ↓ falling", "2V ↑ rising", "2v ↓ falling"] }
+    private var rows: [String] { fourVoice ? ["Voice 1", "Voice 2", "Voice 3", "Voice 4"] : ["Voice 1 ↑ rising", "Voice 1 ↓ falling", "Voice 2 ↑ rising", "Voice 2 ↓ falling"] }
     private func label(_ raw: Int) -> String { raw == 24 ? "0" : String(format: "%+d", raw - 24) }
     private var canSend: Bool { !model.editsGoToUnit || model.sendEnabled }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Divider().padding(.vertical, 2)
-            Text("[TBL] scale table (semitones added to each input note)")
+            Text("Scale Table: semitones added to each note you play").font(.headline)
             Grid(alignment: .center, horizontalSpacing: 3, verticalSpacing: 3) {
                 GridRow {
                     Text("").gridColumnAlignment(.leading)
-                    ForEach(Self.notes, id: \.self) { Text($0).font(.caption.monospaced()).frame(width: 34) }
+                    ForEach(Self.notes, id: \.self) { Text($0).frame(width: 66) }
                     Text("")
                 }
                 ForEach(0..<4, id: \.self) { r in
                     GridRow {
-                        Text(rows[r]).font(.caption.monospaced())
+                        Text(rows[r])
                         ForEach(0..<12, id: \.self) { c in
                             let i = r * 12 + c, raw = patch.scaleEntry(i)
-                            Menu {
-                                ForEach((0...48).reversed(), id: \.self) { v in
-                                    Button(label(v)) { model.setScaleEntries([i], to: v) }
-                                }
-                            } label: {
-                                Text(label(raw)).font(.caption.monospaced()).frame(width: 34)
+                            Picker("", selection: Binding(get: { raw }, set: { model.setScaleEntries([i], to: $0) })) {
+                                ForEach((0...48).reversed(), id: \.self) { v in Text(label(v)).tag(v) }
                             }
-                            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().frame(width: 34)
+                            .labelsHidden().pickerStyle(.menu).frame(width: 66)
                             .disabled(!canSend)
                         }
-                        Menu("all") {
+                        Menu("Whole row") {
                             ForEach((0...48).reversed(), id: \.self) { v in
                                 Button(label(v)) { model.setScaleEntries(Array(r * 12..<(r + 1) * 12), to: v) }
                             }
                         }
-                        .menuStyle(.borderlessButton).font(.caption).frame(width: 36).disabled(!canSend)
+                        .menuStyle(.button).fixedSize().disabled(!canSend)
                         .help("Set every note in this row")
                     }
                 }
             }
             Text("The Harmonist plays this table. Changing Scale, Key or an Interval rewrites that voice's rows."
                  + (fourVoice ? "" : " Rising rows follow a higher note, falling rows a lower one."))
-                .font(.caption).foregroundStyle(.secondary)
+                .note()
         }
     }
 }
@@ -504,20 +511,133 @@ struct TypePicker: View {
     var body: some View {
         let choices = model.typeChoices(block: block)
         HStack(spacing: 8) {
-            Text("Type").font(.body.monospaced()).frame(width: 120, alignment: .leading)
-            if model.editsGoToUnit && model.sendEnabled && !choices.isEmpty && current < choices.count {
+            Text("Effect Type").frame(width: LabelColumn.width, alignment: .leading)
+            if model.editsGoToUnit && model.sendEnabled && choices.contains(current) {
                 Picker("", selection: Binding(get: { current }, set: { model.setType(block: block, to: $0) })) {
-                    ForEach(choices.indices, id: \.self) { Text(choices[$0]).tag($0) }
+                    ForEach(choices, id: \.self) { Text(Names.type(block: block, $0)).tag($0) }
                 }
-                .labelsHidden().frame(width: 160)
+                .labelsHidden().frame(width: 230)
                 Text("The unit sets up the new type (related types keep shared settings, others start from defaults).")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .note()
             } else {
-                Text(name).font(.body.monospaced())
+                Text(Names.type(block: block, current))
                 Text(choices.isEmpty ? "(C1 types can't be changed here)"
                      : "(change the type in SEND, on the patch playing)")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .note()
             }
         }
+    }
+}
+
+/// A note about a control: an info icon, readable size, its own colour and a tinted box, so it can't be mistaken
+/// for a setting or a value.
+struct NoteStyle: ViewModifier {
+    static let tint = Color(red: 0.45, green: 0.72, blue: 1.0)
+    func body(content: Content) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "info.circle.fill").foregroundStyle(Self.tint)
+            content.foregroundStyle(Color(red: 0.78, green: 0.88, blue: 1.0)).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.callout)
+        .padding(.horizontal, 8).padding(.vertical, 4)
+        .background(Self.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
+        .overlay(RoundedRectangle(cornerRadius: 5).stroke(Self.tint.opacity(0.35)))
+    }
+}
+
+extension View {
+    func note() -> some View { modifier(NoteStyle()) }
+}
+
+/// Width of the name column on every page (full names from the manual).
+enum LabelColumn { static let width: CGFloat = 230 }
+
+/// The algorithm's wiring, as in the manual (pp. 24-26): input, the five units by number with the effect each holds,
+/// side-by-side branches, output.
+struct AlgorithmDiagram: View {
+    let algorithm: Int
+    let units: [Int]            // effector code in units 1...5
+
+    private static let names = [0: "EQ", 1: "Delay", 2: "Reverb", 3: "Modulation", 4: "RSS"]
+    private static let colors: [Int: Color] = [0: .teal, 1: .orange, 2: .purple, 3: .pink, 4: .green]
+    private let line = Color(white: 0.6)
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 0) {
+            if algorithm == 18 {
+                io("IN"); wire(); box("EQ", 0); wire(); box("Delay + Mod", 1); wire()
+                parallel([[AnyView(box("Reverb", 2))], [AnyView(box("RSS", 4))]]); wire(); io("OUT")
+            } else if let l = Algorithms.layout(algorithm) {
+                if let s = l.split {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 0) { io("IN L"); wire(); chain(s.left.map(Algorithms.Node.unit)); fill() }
+                        HStack(spacing: 0) { io("IN R"); wire(); chain(s.right.map(Algorithms.Node.unit)); fill() }
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    bracket()
+                    if !l.chain.isEmpty { wire(); chain(l.chain) }
+                    wire(); io("OUT")
+                } else {
+                    io("IN"); wire(); chain(l.chain); wire(); io("OUT")
+                }
+            }
+        }
+        .fixedSize()
+    }
+
+    private func chain(_ nodes: [Algorithms.Node]) -> AnyView {
+        AnyView(HStack(spacing: 0) {
+            ForEach(Array(nodes.enumerated()), id: \.offset) { i, n in
+                if i > 0 { wire() }
+                node(n)
+            }
+        })
+    }
+
+    private func node(_ n: Algorithms.Node) -> AnyView {
+        switch n {
+        case .unit(let k):
+            let e = units.indices.contains(k - 1) ? units[k - 1] : -1
+            return AnyView(box("\(k)  " + (Self.names[e] ?? "?"), e))
+        case .parallel(let branches):
+            return AnyView(parallel(branches.map { [chain($0)] }))
+        }
+    }
+
+    private func parallel(_ branches: [[AnyView]]) -> some View {
+        HStack(spacing: 0) {
+            bracket()
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(branches.enumerated()), id: \.offset) { _, b in
+                    HStack(spacing: 0) {
+                        wire(10)
+                        ForEach(Array(b.enumerated()), id: \.offset) { _, v in v }
+                        fill()
+                    }
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            bracket()
+        }
+    }
+
+    /// The vertical line where branches split or join (spans the branches' middles).
+    private func bracket() -> some View {
+        Rectangle().fill(line).frame(width: 2).padding(.vertical, 14)
+    }
+
+    private func wire(_ w: CGFloat = 14) -> some View { Rectangle().fill(line).frame(width: w, height: 2) }
+    /// A wire that stretches so every branch reaches the line where they join.
+    private func fill() -> some View { Rectangle().fill(line).frame(minWidth: 14, maxWidth: .infinity).frame(height: 2) }
+
+    private func io(_ t: String) -> some View {
+        Text(t).font(.caption.weight(.semibold)).foregroundStyle(.secondary).fixedSize().padding(.trailing, 2)
+    }
+
+    private func box(_ t: String, _ effector: Int) -> some View {
+        Text(t).font(.callout.weight(.medium)).lineLimit(1).fixedSize()
+            .padding(.horizontal, 8).frame(height: 28)
+            .background((Self.colors[effector] ?? .gray).opacity(0.25), in: RoundedRectangle(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke((Self.colors[effector] ?? .gray).opacity(0.9), lineWidth: 1.5))
     }
 }

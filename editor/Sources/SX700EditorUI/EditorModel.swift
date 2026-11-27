@@ -126,7 +126,7 @@ public final class EditorModel: ObservableObject {
     var editsLocked: Bool { !sendEnabled && editsGoToUnit }
     @Published var deviceID = 1
     @Published var userSlot = 1
-    @Published private(set) var patch: Patch?
+    @Published private(set) var patch: Patch? { didSet { onStateChange?() } }   // keeps the plugin's saved state current
     @Published private(set) var source: PatchSource?
     @Published private(set) var status = "READ. Flip the rocker to read the patch now playing (SEND to edit it live). MIDI ports and dump files are under UTILITY."
     @Published private(set) var log: [LogEntry] = []
@@ -251,7 +251,9 @@ public final class EditorModel: ObservableObject {
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, let a = self.assembler else { return }
-                self.status = "No complete reply within 3 s (\(a.received) of \(Messages.patchSize) bytes)."
+                self.status = a.received == 0
+                    ? "The SX-700 didn't answer. Check it's on and on its normal screen, the MIDI cables both ways, and Device ID 1."
+                    : "Only part of the reply arrived within 3 s (\(a.received) of \(Messages.patchSize) bytes). Try again."
                 self.note(self.status)
                 self.assembler = nil
                 if self.readCompletion != nil {
@@ -364,7 +366,8 @@ public final class EditorModel: ObservableObject {
     /// Changes the algorithm: one 2-nibble live edit at 60 00 22 (tested 2026-11-26; the unit order stays as it is).
     /// C1 isn't offered and C1 patches can't change here (their Delay and Modulation are merged).
     func setAlgorithm(_ value: Int) {
-        guard var p = patch, !editsLocked, p.algorithm != 18, p.algorithm != value, (0...17).contains(value) else { return }
+        guard var p = patch, !editsLocked, p.algorithm != 18, p.algorithm != value, (0...17).contains(value),
+              Algorithms.conflict(p, algorithm: value) == nil else { return }
         p.setAlgorithm(value)
         guard editsGoToUnit else { patch = p; status = "Algorithm changed in the editor's copy (it isn't the patch playing)."; return }
         guard !storeBusy, let msg = try? Messages.algorithmEdit(value, deviceID: deviceID) else { return }
@@ -390,7 +393,7 @@ public final class EditorModel: ObservableObject {
             self.storeBusy = false
             self.status = ok ? "Order \(order) on the unit (not stored; WRITE stores it). If the unit's screen looks garbled, "
                                + "turn its patch dial one step and back to redraw it."
-                             : "The order change stopped part way. Press RELOAD to see what the unit holds."
+                             : "The order change stopped part way. Push the NUMBER/VALUE knob to reload what the unit holds."
         }
     }
 
@@ -429,20 +432,14 @@ public final class EditorModel: ObservableObject {
             self.storeBusy = false
             self.status = ok ? "Scale table on the unit (not stored; WRITE stores it). It's what the Harmonist plays "
                                + "for a voice whose interval shows USER."
-                             : "The table change stopped part way. Press RELOAD to see what the unit holds."
+                             : "The table change stopped part way. Push the NUMBER/VALUE knob to reload what the unit holds."
         }
     }
 
-    /// Type choices offered for a block (standard types only; C1 patches return none).
-    func typeChoices(block: String) -> [String] {
+    /// Type codes offered for a block: the ones the patch's algorithm family allows (manual p. 26). C1: none.
+    func typeChoices(block: String) -> [Int] {
         guard let p = patch, p.algorithm != 18 else { return [] }
-        switch block {
-        case "MOD": return Array(Modulation.types.prefix(10))
-        case "DELAY": return Array(Delay.types.prefix(7))
-        case "REVERB": return Reverb.types
-        case "RSS": return RSS.types
-        default: return []
-        }
+        return Algorithms.allowedTypes(block: block, family: Algorithms.family(p.algorithm))
     }
 
     func set(_ spec: ParamSpec, _ newValue: Int) {
@@ -473,7 +470,7 @@ public final class EditorModel: ObservableObject {
             self.storeBusy = false
             self.status = ok ? "Renamed on the unit (not stored; WRITE stores it). The unit shows the new name when "
                                + "its patch screen is redrawn (e.g. LEVEL, then EXIT)."
-                             : "The rename stopped part way. Press RELOAD to see what the unit holds."
+                             : "The rename stopped part way. Push the NUMBER/VALUE knob to reload what the unit holds."
         }
     }
 
@@ -676,22 +673,24 @@ public final class EditorModel: ObservableObject {
         var patch: [UInt8]?
     }
 
-    /// What the plugin saves in the Logic project: port names, device ID, and the patch shown in the editor.
-    public func projectState() -> Data? {
+    /// What the plugin saves: port names, device ID and store slot; with `includePatch` (a setting the user saves
+    /// from the plugin window's settings menu) also the patch shown. The Logic project itself keeps no patch.
+    public func projectState(includePatch: Bool = false) -> Data? {
         try? JSONEncoder().encode(ProjectState(inPort: inPort?.name, outPort: outPort?.name, deviceID: deviceID,
-                                               storeSlot: storeSlot, patch: patch?.nibbles))
+                                               storeSlot: storeSlot, patch: includePatch ? patch?.nibbles : nil))
     }
 
-    /// Restores ports and settings; the saved patch is only offered, never sent.
-    public func restoreProjectState(_ data: Data) {
+    /// Restores ports and settings. A patch (only in a setting the user saved and now loads) is offered, never sent;
+    /// `offerPatch` false (opening a project) ignores any patch, e.g. in projects saved by earlier versions.
+    public func restoreProjectState(_ data: Data, offerPatch: Bool = true) {
         guard let st = try? JSONDecoder().decode(ProjectState.self, from: data) else { return }
         if let n = st.inPort, let p = sources.first(where: { $0.name == n }) { inPort = p }
         if let n = st.outPort, let p = destinations.first(where: { $0.name == n }) { outPort = p }
         deviceID = st.deviceID
         storeSlot = st.storeSlot
-        if let b = st.patch, b.count == Patch.nibbleCount {
+        if offerPatch, let b = st.patch, b.count == Patch.nibbleCount {
             projectPatch = Patch(nibbles: b)
-            note("this project has a saved patch: \"\(Patch(nibbles: b).nameLatin1)\" (not sent)")
+            note("the loaded setting has a patch: \"\(Patch(nibbles: b).nameLatin1)\" (not sent)")
         }
     }
 
@@ -712,6 +711,26 @@ public final class EditorModel: ObservableObject {
     var selectLabel: String { (selectIsPreset ? "P" : "U") + String(format: "%03d", selectNumber) }
 
     /// Select a patch on the unit, then read it so the controls show what's playing.
+    /// The NUMBER/VALUE knob's push (ENTER): reloads the patch shown when the number is the patch now playing,
+    /// otherwise selects the number on the unit (and reads it).
+    func knobPush() {
+        let ref: Writes.PatchRef = selectIsPreset ? .preset(selectNumber) : .user(selectNumber)
+        if editsGoToUnit, shownRef == ref {
+            status = "Reloading \(selectLabel) from the unit..."
+            read(.temporary)
+        } else {
+            selectOnUnit()
+        }
+    }
+
+    /// BYPASS on the panel. The unit's Bypass is a one-byte system setting (booklet Table 1, offset 00 00 02); sending
+    /// it hasn't been tested on the unit yet, so for now the button only says so.
+    @Published private(set) var bypassOn = false
+    func toggleBypass() {
+        status = "BYPASS isn't active yet: switching the unit's bypass over MIDI needs a test on the unit first."
+        note(status)
+    }
+
     func selectOnUnit() {
         pendingSelectRef = nil
         let ref: Writes.PatchRef = selectIsPreset ? .preset(selectNumber) : .user(selectNumber)

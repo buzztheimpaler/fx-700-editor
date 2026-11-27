@@ -492,3 +492,25 @@ private struct Golden: Decodable {
     #expect(!Harmonist.showsUser(after, voice: 0) && Harmonist.showsUser(after, voice: 1))
     #expect(Harmonist.offset(degree: 5, interval: 17, scale: 1) == 6)          // A♭ up a 4th in C minor = D
 }
+
+@Test func algorithmRules() throws {
+    // every unit appears exactly once in every layout
+    func units(_ n: [Algorithms.Node]) -> [Int] {
+        n.flatMap { node -> [Int] in
+            switch node { case .unit(let k): return [k]; case .parallel(let b): return b.flatMap(units) }
+        }
+    }
+    for a in 0...17 {
+        let l = try #require(Algorithms.layout(a))
+        #expect((units(l.chain) + (l.split.map { $0.left + $0.right } ?? [])).sorted() == [1, 2, 3, 4, 5], "\(a)")
+    }
+    // the stored patches all fit their own algorithm (U1-U128 from the clean dump)
+    let dump = try loadDump()
+    for n in 1...128 {
+        let p = try #require(dump.patch(n))
+        if p.algorithm != 18 { #expect(Algorithms.conflict(p, algorithm: p.algorithm) == nil, "U\(n)") }
+    }
+    // U120 uses the Rotary, which only B algorithms allow
+    let u120 = try #require(dump.patch(120))          // Rotary: B only
+    #expect(Algorithms.conflict(u120, algorithm: 0) != nil && Algorithms.conflict(u120, algorithm: 9) == nil)
+}

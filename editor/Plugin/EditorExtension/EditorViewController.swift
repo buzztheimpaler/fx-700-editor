@@ -22,7 +22,7 @@ public final class EditorViewController: AUViewController, AUAudioUnitFactory {
 
     public override func viewWillDisappear() {
         super.viewWillDisappear()
-        if let au = audioUnit, let m = au.model { au.cacheState(m.projectState()) }
+        if let au = audioUnit, let m = au.model { au.cacheState(from: m) }
     }
 
     /// Runs once both the view and the Audio Unit exist. Send to SX-700 starts off for every new plugin instance
@@ -34,10 +34,10 @@ public final class EditorViewController: AUViewController, AUAudioUnitFactory {
             model = m
         } else {
             model = EditorModel(host: .plugin)
-            model.onStateChange = { [weak au, weak model] in au?.cacheState(model?.projectState()) }
+            model.onStateChange = { [weak au, weak model] in if let model { au?.cacheState(from: model) } }
             au.model = model
-            if let d = au.restoredState { model.restoreProjectState(d); au.restoredState = nil }
-            au.cacheState(model.projectState())
+            if let d = au.restoredState { model.restoreProjectState(d, offerPatch: au.restoredOffersPatch); au.restoredState = nil }
+            au.cacheState(from: model)
         }
         let hosting = NSHostingView(rootView: ContentView().environmentObject(model))
         hosting.translatesAutoresizingMaskIntoConstraints = false

@@ -59,9 +59,9 @@ struct LCDView: View {
 
     // Colours sampled from the owner's photos: background ~ (146,150,11), lit dots ~ (218,254,32).
     static let lit = Color(red: 0.86, green: 1.0, blue: 0.16)
-    static let unlit = Color(red: 0.62, green: 0.65, blue: 0.06)
-    static let backCenter = Color(red: 0.60, green: 0.63, blue: 0.04)
-    static let backEdge = Color(red: 0.43, green: 0.46, blue: 0.02)
+    static let unlit = Color(red: 0.52, green: 0.55, blue: 0.05)   // background turned down 2026-11-27 for contrast
+    static let backCenter = Color(red: 0.49, green: 0.52, blue: 0.03)
+    static let backEdge = Color(red: 0.34, green: 0.37, blue: 0.02)
 
     var body: some View {
         Canvas { ctx, sz in
