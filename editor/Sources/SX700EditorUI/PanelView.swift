@@ -1,0 +1,521 @@
+import AppKit
+import SwiftUI
+#if canImport(SX700Kit)
+import SX700Kit
+#endif
+
+/// Colours and pieces of the SX-700's front panel, from the owner's photos (docs/display-reference). No logo.
+enum Panel {
+    /// The one size for every printed label on the panel (button names, NUMBER / VALUE, PARAMETER, SEND / READ ...).
+    static let labelFont = Font.system(size: 9.5, weight: .semibold)
+    /// The black plastic of the knob and the rocker: lighter at the top left, darker at the bottom right.
+    /// The rocker's bezel: dark grey, not pure black; the rocker's pushed-in end blends into it.
+    static let bezel = Color(white: 0.13)
+    static let knobFinish = LinearGradient(colors: [Color(white: 0.27), Color(white: 0.07)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let blueTop = Color(red: 0.20, green: 0.33, blue: 0.74)
+    static let blueBottom = Color(red: 0.12, green: 0.22, blue: 0.56)
+    static let blueMid = Color(red: 0.16, green: 0.28, blue: 0.65)
+    /// The silver plate's slant: 18 pt across for its 70 pt height. The blue inset uses the same angle.
+    static let slant: CGFloat = 18.0 / 70.0
+    static let silverTop = Color(white: 0.86)
+    static let silverBottom = Color(white: 0.70)
+    static let label = Color(white: 0.93)
+    static let labelOnSilver = Color(white: 0.32)
+    static let ledRed = Color(red: 1.0, green: 0.16, blue: 0.14)
+
+    /// Brushed blue aluminium.
+    struct Brushed: View {
+        var body: some View {
+            Canvas { ctx, size in
+                ctx.fill(Path(CGRect(origin: .zero, size: size)),
+                         with: .linearGradient(Gradient(colors: [Panel.blueTop, Panel.blueBottom]),
+                                               startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+                var rng = SystemRandomNumberGenerator.Seeded(seed: 7)
+                var y: CGFloat = 0
+                while y < size.height {
+                    let a = Double(rng.next() % 100) / 100
+                    ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 0.6)),
+                             with: .color(.white.opacity(0.025 + 0.05 * a)))
+                    y += 1.6
+                }
+                // a little light from the upper left, as in the photos
+                ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .radialGradient(
+                    Gradient(colors: [.white.opacity(0.10), .clear]), center: CGPoint(x: size.width * 0.25, y: 0),
+                    startRadius: 0, endRadius: size.width * 0.6))
+            }
+        }
+    }
+}
+
+extension SystemRandomNumberGenerator {
+    /// Small deterministic generator so the brushed texture doesn't change between redraws.
+    struct Seeded: RandomNumberGenerator {
+        var state: UInt64
+        init(seed: UInt64) { state = seed &* 0x9E3779B97F4A7C15 }
+        mutating func next() -> UInt64 {
+            state ^= state << 13; state ^= state >> 7; state ^= state << 17
+            return state
+        }
+    }
+}
+
+/// A small dark rubber button with its label printed above it, like the unit's. `lit` = red LED (effect on).
+struct PanelButton: View {
+    let title: String
+    var onSilver = false
+    /// Backlit red, like the unit's LEDs (effect on, or the page shown for COMMON / LEVEL).
+    var lit = false
+    /// The label turns green (the page headers' colour): this button's page is shown.
+    var glow = false
+    var enabled = true
+    var help: String? = nil
+    /// Every button sits in a column of this width, so the EFFECT PARAMETER row lines up with the row below.
+    static let columnWidth: CGFloat = 58
+    let action: () -> Void
+
+    private var labelColor: Color {
+        if glow { return onSilver ? Color(red: 0.80, green: 0.08, blue: 0.06) : LCDView.lit }   // red reads on silver
+        return onSilver ? Panel.labelOnSilver : Panel.label
+    }
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Text(title)
+                .font(Panel.labelFont)
+                .foregroundStyle(labelColor)
+                .lineLimit(1).fixedSize()
+                .frame(height: 12)          // same label line as the rocker's SEND / READ
+            Button(action: action) {
+                ZStack {
+                    // the button body: dark rubber, always
+                    RoundedRectangle(cornerRadius: 2.5)
+                        .fill(LinearGradient(colors: [Color(white: 0.26), Color(white: 0.09)],
+                                             startPoint: .top, endPoint: .bottom))
+                    // the backlight shows through the middle only, leaving an unlit rim, as in the photos
+                    if lit {
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(LinearGradient(colors: [Color(red: 1, green: 0.40, blue: 0.34), Panel.ledRed,
+                                                          Color(red: 0.78, green: 0.06, blue: 0.05)],
+                                                 startPoint: .top, endPoint: .bottom))
+                            .padding(.horizontal, 4).padding(.vertical, 3.5)
+                            .shadow(color: Panel.ledRed.opacity(0.9), radius: 4)
+                    }
+                }
+                .frame(width: 40, height: 15)
+                .overlay(RoundedRectangle(cornerRadius: 2.5).stroke(Color.black.opacity(0.85), lineWidth: 1))
+                .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
+            }
+            .buttonStyle(.plain)
+            .disabled(!enabled)
+            .opacity(enabled ? 1 : 0.45)
+        }
+        .frame(width: Self.columnWidth)
+        .help(help ?? title)
+    }
+}
+
+/// The power-switch spot on the unit becomes the SEND / READ switch: a plain black rocker in a square housing, like
+/// the unit's power switch. Up (top pressed in) = SEND: live edits, select and store go to the unit. Down = READ: only
+/// read requests go out and the controls for the unit's patch are locked. READ at launch.
+struct SendRocker: View {
+    @Binding var on: Bool
+    var enabled = true
+
+    /// Label line height at Panel.labelFont plus the 3 pt gap PanelButton uses between label and button.
+    private static let labelBlock: CGFloat = 12 + 3
+    /// From the top of READ's button to the bottom of UTILITY's button.
+    private static let housingHeight: CGFloat = FrontPanel.secondRowY + labelBlock + 15 - (FrontPanel.topRowInset + labelBlock)
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Circle().fill(on ? Panel.ledRed : Color(white: 0.22)).frame(width: 5, height: 5)
+                .shadow(color: on ? Panel.ledRed : .clear, radius: 4)
+            Text("SEND").font(Panel.labelFont).frame(height: 12)
+                .foregroundStyle(on ? Panel.label : Panel.label.opacity(0.55))
+            Button { on.toggle() } label: {
+                ZStack {
+                    // housing
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Panel.bezel)
+                        // same edge and shadow as the panel's buttons (READ, UTILITY ...)
+                        .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.black.opacity(0.85), lineWidth: 1))
+                        .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
+                    // one concave piece: the pushed-in end sinks to the bezel's colour, the other end rises into the
+                    // light, with the knob's left-to-right shading across it
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(LinearGradient(colors: [Panel.bezel, Color(white: 0.20), Color(white: 0.34)],
+                                             startPoint: on ? .top : .bottom, endPoint: on ? .bottom : .top))
+                        .overlay(RoundedRectangle(cornerRadius: 2).fill(LinearGradient(
+                            colors: [Color.white.opacity(0.10), Color.clear, Color.black.opacity(0.35)],
+                            startPoint: .leading, endPoint: .trailing)))
+                        // its own part, separate from the bezel: the same edge and shadow as READ and UTILITY
+                        .overlay(RoundedRectangle(cornerRadius: 2).stroke(Color.black.opacity(0.85), lineWidth: 1))
+                        .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
+                    .frame(width: 30, height: Self.housingHeight - 12)
+                    .clipShape(RoundedRectangle(cornerRadius: 2))
+
+                }
+                .frame(width: 40, height: Self.housingHeight)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!enabled)
+            Text("READ").font(Panel.labelFont).frame(height: 12)
+                .lineLimit(1).fixedSize()
+                .foregroundStyle(on ? Panel.label.opacity(0.55) : Panel.label)
+        }
+        // SEND sits on the same line as READ's and the EFFECT PARAMETER buttons' labels
+        .padding(.top, FrontPanel.topRowInset - 5 - 3)
+        .frame(width: 40)      // as wide as the housing, so the panel's right margin is measured from the switch itself
+        .help(on ? "SEND: changes go to the SX-700 as you make them. Flip to READ (reads the patch now playing)."
+                 : "READ: the editor only reads from the SX-700. Flip to SEND (reads the patch, then edits go live). "
+                   + "Every flip reads the patch now playing; reading changes nothing on the unit.")
+    }
+}
+
+/// The NUMBER / VALUE knob (smooth, like the unit's): drag (up or right) or scroll to step the patch number; push (click without turning) to
+/// select it on the unit, as on the SX-700. Turning never sends anything.
+struct PanelKnob: View {
+    @Binding var value: Int
+    var range: ClosedRange<Int> = 1...128
+    let onPush: () -> Void
+
+    var body: some View {
+        let t = Double(value - range.lowerBound) / Double(range.upperBound - range.lowerBound)
+        let angle = Angle.degrees(-135 + 270 * t)
+        ZStack {
+            Circle().fill(Color.black.opacity(0.55)).frame(width: 48, height: 48).offset(y: 2).blur(radius: 2)
+            // the knob itself, filling the whole space: one smooth cap with a soft top-left highlight, no ring
+            Circle().fill(Panel.knobFinish)
+                .frame(width: 44, height: 44)
+                .overlay(Circle().stroke(Color(white: 0.36).opacity(0.45), lineWidth: 0.8))
+            // red dot, as on the unit's knobs
+            Circle().fill(Panel.ledRed).frame(width: 5, height: 5).offset(y: -15).rotationEffect(angle)
+                .shadow(color: Panel.ledRed.opacity(0.6), radius: 2)
+        }
+        .frame(width: 50, height: 50)
+        .overlay(KnobInput(onStep: { step in
+            value = min(max(value + step, range.lowerBound), range.upperBound)
+        }, onPush: onPush))
+        .help("Turn (drag up/right or scroll) to choose the patch number. Push (click) to select it on the unit.")
+    }
+}
+
+/// Mouse and scroll handling for the knob (SwiftUI on macOS 13 has no scroll-wheel gesture).
+private struct KnobInput: NSViewRepresentable {
+    let onStep: (Int) -> Void
+    let onPush: () -> Void
+
+    func makeNSView(context: Context) -> KnobInputView { KnobInputView() }
+    func updateNSView(_ v: KnobInputView, context: Context) { v.onStep = onStep; v.onPush = onPush }
+
+    final class KnobInputView: NSView {
+        var onStep: ((Int) -> Void)?
+        var onPush: (() -> Void)?
+        private var dragAccum: CGFloat = 0
+        private var dragTotal: CGFloat = 0
+        private var scrollAccum: CGFloat = 0
+
+        override func mouseDown(with e: NSEvent) { dragAccum = 0; dragTotal = 0 }
+        override func mouseDragged(with e: NSEvent) {
+            let d = e.deltaX - e.deltaY              // up or right turns clockwise
+            dragTotal += abs(e.deltaX) + abs(e.deltaY)
+            dragAccum += d
+            while abs(dragAccum) >= 6 {              // one patch per 6 points of travel
+                let s = dragAccum > 0 ? 1 : -1
+                onStep?(s); dragAccum -= CGFloat(s) * 6
+            }
+        }
+        override func mouseUp(with e: NSEvent) {
+            if dragTotal < 3 { onPush?() }           // a push, not a turn
+        }
+        override func scrollWheel(with e: NSEvent) {
+            if e.hasPreciseScrollingDeltas {         // trackpad: one patch per 12 points
+                scrollAccum += e.scrollingDeltaY
+                while abs(scrollAccum) >= 12 {
+                    let s = scrollAccum > 0 ? 1 : -1
+                    onStep?(s); scrollAccum -= CGFloat(s) * 12
+                }
+            } else if e.scrollingDeltaY != 0 {       // mouse wheel: one patch per notch
+                onStep?(e.scrollingDeltaY > 0 ? 1 : -1)
+            }
+        }
+    }
+}
+
+/// The front panel: display, EFFECT PARAMETER buttons, patch number, READ / UTILITY, and SEND.
+struct FrontPanel: View {
+    /// The size the panel is laid out at; ScaledPanel shrinks it to fit narrower windows.
+    /// Vertical positions shared by every cluster, so buttons line up in two rows across the whole panel:
+    /// the plate is 70 high with 8 below it, so the second row starts 78 down; the EFFECT PARAMETER row starts
+    /// 24 down inside the plate.
+    static let secondRowY: CGFloat = 78
+    static let topRowInset: CGFloat = 24
+    @EnvironmentObject var model: EditorModel
+    @State private var showWrite = false
+    @State private var showName = false
+    @State private var nameDraft = ""
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 18) {
+            VStack(alignment: .leading, spacing: 8) {
+                LCDBezel(screen: model.lcd, dot: 3.8)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("SX-700").font(.system(size: 17, weight: .black).width(.expanded))
+                    Text("STUDIO EFFECTS EDITOR").font(.system(size: 10.5, weight: .heavy).width(.expanded))
+                        .lineLimit(1).fixedSize()
+                }
+                .foregroundStyle(Panel.label)
+                .fixedSize()
+            }
+            .fixedSize()
+            effectParameter
+            knobCluster
+            bankCluster
+            VStack(spacing: 0) {
+                // RELOAD sits where BYPASS is on the unit (level with the EFFECT PARAMETER buttons); it re-reads the
+                // patch now playing without flipping the rocker. UTILITY is level with COMMON ... WRITE.
+                PanelButton(title: "RELOAD", help: "Read the patch now playing again (works in READ and SEND; "
+                            + "reading changes nothing on the unit)") {
+                    model.read(.temporary)
+                }
+                .padding(.top, FrontPanel.topRowInset)
+                .frame(height: FrontPanel.secondRowY, alignment: .top)
+                PanelButton(title: "UTILITY", help: "MIDI ports, device ID, reading a stored patch, dump files, backups") {
+                    model.showUtility = true
+                }
+            }
+            // `--preview-send` (standalone app, screenshots only): draws the rocker in SEND without switching SEND on
+            if !model.host.isPlugin && CommandLine.arguments.contains("--preview-send") {
+                SendRocker(on: .constant(true)).allowsHitTesting(false)   // drawn normally, can't be clicked
+            } else {
+                SendRocker(on: $model.sendEnabled, enabled: !model.storeBusy)
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 16)
+    }
+
+    private var effectParameter: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ZStack(alignment: .topLeading) {
+                SilverStrip()
+                    .frame(width: 384, height: 70)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("EFFECT PARAMETER")
+                        .font(.system(size: 12, weight: .medium).italic())
+                        .foregroundStyle(Panel.blueMid)       // the faceplate's blue
+                        .padding(.leading, 34).padding(.top, 6)
+                        .frame(height: FrontPanel.topRowInset - 2, alignment: .top)
+                    HStack(spacing: 4) {
+                        ForEach(["EQ", "MOD", "DELAY", "REVERB", "RSS"], id: \.self) { p in
+                            PanelButton(title: p, lit: model.effectOn(p), glow: model.page == p,
+                                        help: "\(p): show its parameters (lit = effect on; green name = page shown)") {
+                                model.page = p
+                            }
+                        }
+                    }
+                    // an inset of the faceplate's blue inside the silver plate, so the names read like the row
+                    // below (white, green when their page is shown)
+                    .padding(.vertical, 3)
+                    .padding(.horizontal, 8)                    // room for the slanted ends
+                    .background(Panel.Brushed().clipShape(Slanted()))
+                    .overlay(Slanted().stroke(Color.black.opacity(0.35), lineWidth: 1))
+                    .padding(.leading, 26)
+                    .offset(y: -3)
+                }
+            }
+            HStack(spacing: 4) {
+                // these don't light on the unit: their name turns green when their page is shown
+                PanelButton(title: "COMMON", glow: model.page == "COMMON", help: "Algorithm and effect order (green = shown)") {
+                    model.page = "COMMON"
+                }
+                PanelButton(title: "LEVEL", glow: model.page == "LEVEL", help: "Output levels (green = shown)") { model.page = "LEVEL" }
+                PanelButton(title: "NAME", enabled: model.patch != nil && !model.editsLocked,
+                            help: "Rename the patch (16 characters). In SEND it goes to the unit's playing patch; WRITE stores it.") {
+                    // keep leading spaces (factory names start with one); only the padding at the end is dropped
+                    nameDraft = String((model.patch?.nameLatin1 ?? "").reversed().drop(while: { $0 == " " }).reversed())
+                    showName = true
+                }
+                .popover(isPresented: $showName, arrowEdge: .bottom) { namePopover }
+                PanelButton(title: "EXIT", help: "Close the parameter page") { model.page = "" }
+                PanelButton(title: "WRITE", enabled: model.patch != nil && !model.storeBusy,
+                            help: "Store the patch in the editor into a User slot (backed up first, you confirm)") {
+                    showWrite = true
+                }
+                .popover(isPresented: $showWrite, arrowEdge: .bottom) { writePopover }
+            }
+            .padding(.leading, 34)
+        }
+    }
+
+    private var namePopover: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Patch name").font(.headline)
+            TextField("Name", text: $nameDraft)
+                .font(.body.monospaced())
+                .frame(width: 200)
+                .onChange(of: nameDraft) { t in
+                    let clean = String(t.filter(Messages.isNameCharacter).prefix(16))
+                    if clean != t { nameDraft = clean }
+                }
+                .onSubmit { model.setName(nameDraft); showName = false }
+            HStack {
+                Text("\(nameDraft.count)/16").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Cancel") { showName = false }
+                Button("Rename") { model.setName(nameDraft); showName = false }.keyboardShortcut(.defaultAction)
+            }
+            Text(model.editsGoToUnit ? "In SEND the renamed patch goes to the unit (the playing patch, not stored). WRITE stores it."
+                                     : "Changes the name in the editor's copy. WRITE stores it on the unit.")
+                .font(.caption).foregroundStyle(.secondary).frame(width: 240, alignment: .leading)
+        }
+        .padding(14)
+    }
+
+    private var writePopover: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Store into a User slot").font(.headline)
+            HStack {
+                PatchNumberField(number: $model.storeSlot)
+                Button("Store...") { showWrite = false; model.beginStore() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            Text("The slot is read and backed up first, you confirm, then it's written and read back to check.")
+                .font(.caption).foregroundStyle(.secondary).frame(width: 240, alignment: .leading)
+        }
+        .padding(14)
+    }
+
+    /// As on the unit: the knob in the middle, its label under it, and the two PARAMETER buttons directly below,
+    /// level with COMMON ... WRITE, with "◀ PARAMETER ▶" under them.
+    private var knobCluster: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 2) {
+                PanelKnob(value: $model.selectNumber) { model.selectOnUnit() }
+                Text("NUMBER / VALUE").font(Panel.labelFont).foregroundStyle(Panel.label)
+                Text("ENTER (PUSH)").font(Panel.labelFont).foregroundStyle(Panel.label)
+            }
+            .frame(height: FrontPanel.secondRowY, alignment: .top)
+            HStack(spacing: 4) {
+                PanelButton(title: " ", help: "Previous page") { model.stepPage(-1) }
+                PanelButton(title: " ", help: "Next page") { model.stepPage(1) }
+            }
+            HStack(spacing: 5) {
+                Text("◀").font(.system(size: 7))
+                Text("PARAMETER").font(Panel.labelFont)
+                Text("▶").font(.system(size: 7))
+            }
+            .foregroundStyle(Panel.label)
+            .padding(.top, 3)
+        }
+        .frame(width: 2 * PanelButton.columnWidth + 4)
+    }
+
+    /// Which patch the knob points at: USER | PRESET, the typeable number, and SELECT (level with the second row).
+    private var bankCluster: some View {
+        VStack(alignment: .center, spacing: 0) {
+            VStack(alignment: .center, spacing: 6) {      // USER | PRESET centred over the number box
+                BankSwitch(isPreset: $model.selectIsPreset)
+                PatchNumberField(number: $model.selectNumber, isPreset: $model.selectIsPreset, showStepper: false)
+            }
+            .padding(.top, 10)
+            .frame(height: FrontPanel.secondRowY, alignment: .top)
+            PanelButton(title: "SELECT", help: "Select this patch on the unit, then read it into the editor "
+                        + "(same as pushing the knob)") {
+                model.selectOnUnit()
+            }
+        }
+    }
+}
+
+/// USER / PRESET: which bank the knob and number field choose from. Both words are always shown; the chosen one
+/// is lit, so it's clear the switch flips between the User and Preset patches.
+struct BankSwitch: View {
+    @Binding var isPreset: Bool
+
+    var body: some View {
+        HStack(spacing: 0) {
+            side("USER", active: !isPreset) { isPreset = false }
+            side("PRESET", active: isPreset) { isPreset = true }
+        }
+        .background(Color(white: 0.06), in: RoundedRectangle(cornerRadius: 3))
+        .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.black, lineWidth: 1))
+        .help("Choose User (U001-U128) or Preset (P001-P128) patches")
+    }
+
+    private func side(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(Panel.labelFont)
+                .lineLimit(1).fixedSize()
+                .foregroundStyle(active ? Color.black : Panel.label.opacity(0.75))
+                .padding(.horizontal, 7).padding(.vertical, 3)
+                .background(active ? AnyShapeStyle(LCDView.lit) : AnyShapeStyle(Color.clear),
+                            in: RoundedRectangle(cornerRadius: 2))
+                .shadow(color: active ? LCDView.lit.opacity(0.6) : .clear, radius: 3)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// A parallelogram at the silver plate's angle (both ends slant the same way).
+struct Slanted: Shape {
+    func path(in r: CGRect) -> Path {
+        let dx = r.height * Panel.slant
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX + dx, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX - dx, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// The silver EFFECT PARAMETER plate, a parallelogram.
+struct SilverStrip: View {
+    var body: some View {
+        GeometryReader { g in
+            Path { p in
+                let w = g.size.width, h = g.size.height
+                p.move(to: CGPoint(x: 18, y: 0))          // both ends slant the same way, like the unit's plate
+                p.addLine(to: CGPoint(x: w, y: 0))
+                p.addLine(to: CGPoint(x: w - 18, y: h))
+                p.addLine(to: CGPoint(x: 0, y: h))
+                p.closeSubpath()
+            }
+            .fill(LinearGradient(colors: [Panel.silverTop, Panel.silverBottom], startPoint: .top, endPoint: .bottom))
+        }
+    }
+}
+
+/// The front panel at its own size, centred on the brushed metal (so the margin left of the display always equals
+/// the margin right of the rocker), and scaled down to fit a narrower window, the way Logic opens plugin windows at
+/// less than 100%. Never scaled up.
+struct ScaledPanel: View {
+    @State private var content = CGSize(width: 1200, height: 182)
+    @State private var available: CGFloat = 1200
+
+    var body: some View {
+        let scale = min(1, available / max(content.width, 1))
+        GeometryReader { g in
+            FrontPanel()
+                .fixedSize()
+                .background(GeometryReader { c in
+                    Color.clear
+                        .onAppear { if c.size.width > 0 { content = c.size } }
+                        .onChange(of: c.size) { if $0.width > 0 { content = $0 } }
+                })
+                .scaleEffect(min(1, g.size.width / max(content.width, 1)))
+                .frame(width: g.size.width, height: g.size.height)
+                .onAppear { available = g.size.width }
+                .onChange(of: g.size.width) { available = $0 }
+        }
+        .frame(height: content.height * scale)
+        .background(Panel.Brushed())
+        .overlay(Rectangle().frame(height: 1).foregroundStyle(.black.opacity(0.6)), alignment: .bottom)
+        .clipped()
+    }
+}

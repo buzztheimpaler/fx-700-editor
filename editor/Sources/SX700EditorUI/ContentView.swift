@@ -1,0 +1,520 @@
+import SwiftUI
+#if canImport(SX700Kit)
+import SX700Kit
+#endif
+
+public struct ContentView: View {
+    @EnvironmentObject var model: EditorModel
+
+    public init() {}
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            ScaledPanel()
+            pageArea
+            statusBar
+        }
+        .frame(minWidth: 760, minHeight: 560)
+        .background(Color(white: 0.11))
+        .sheet(isPresented: $model.showUtility) { utility }
+        .alert("Store into U\(String(format: "%03d", model.pendingStore?.slot ?? 0))?",
+               isPresented: Binding(get: { model.pendingStore != nil }, set: { if !$0 { model.cancelStore() } }),
+               presenting: model.pendingStore) { s in
+            Button("Store", role: .destructive) { model.confirmStore() }
+            Button("Cancel", role: .cancel) { model.cancelStore() }
+        } message: { s in
+            Text("U\(String(format: "%03d", s.slot)) now holds \"\(s.oldName.trimmingCharacters(in: .whitespaces))\". It will be replaced by "
+                 + "\"\(s.newPatch.nameLatin1.trimmingCharacters(in: .whitespaces))\" from the editor.\n\n"
+                 + "\(s.changeSummary)\n\nBackup saved: \(s.backupFile.lastPathComponent)")
+        }
+    }
+
+    // MARK: Utility (the old sidebar): ports, reading stored patches, dump files, backups
+
+    private var utility: some View {
+        VStack(spacing: 0) {
+            Form {
+                Section("MIDI") {
+                    Picker("In", selection: $model.inPort) {
+                        Text("None").tag(MIDIPort?.none)
+                        ForEach(model.sources) { Text($0.name).tag(MIDIPort?.some($0)) }
+                    }
+                    Picker("Out", selection: $model.outPort) {
+                        Text("None").tag(MIDIPort?.none)
+                        ForEach(model.destinations) { Text($0.name).tag(MIDIPort?.some($0)) }
+                    }
+                    Stepper("Device ID \(model.deviceID)", value: $model.deviceID, in: 1...32)
+                    Text(model.sendEnabled ? "SEND: live edits, select and store go to the unit." : "READ: only read requests go out (they change nothing on the unit).")
+                        .font(.caption).foregroundStyle(model.sendEnabled ? .orange : .secondary)
+                }
+                Section("Read a stored patch") {
+                    HStack {
+                        PatchNumberField(number: $model.userSlot)
+                        Spacer()
+                        Button("Read") { model.read(.user(model.userSlot)); model.showUtility = false }
+                    }
+                    Text("Shows a stored User patch without selecting it. Live edits are sent only after the rocker reads "
+                         + "(the patch now playing).").font(.caption).foregroundStyle(.secondary)
+                }
+                if model.host.isPlugin {
+                    Section("Backups") {
+                        Text(model.unexportedCount == 0 ? "All slot backups are exported."
+                             : "\(model.unexportedCount) slot backup(s) are only in the plugin's own folder.")
+                            .font(.caption).foregroundStyle(model.unexportedCount == 0 ? Color.secondary : Color.orange)
+                        Button("Export backups and send log...") { model.exportBackupsAndLog() }
+                        Button("Show the plugin's folder") { model.revealDataFolder() }
+                    }
+                }
+                Section("Log") {
+                    logView.frame(height: 150)
+                    Text("Every message actually sent is also kept on disk: "
+                         + "\((model.host.sentLogURL.path as NSString).abbreviatingWithTildeInPath)")
+                        .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+                Section("Browse a dump file (offline)") {
+                    Button("Open dump file...") { model.openDumpFile() }
+                    if let name = model.dumpName {
+                        Text(name).font(.caption).lineLimit(2)
+                        PatchNumberField(number: $model.dumpPatchNumber)
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            HStack { Spacer(); Button("Done") { model.showUtility = false }.keyboardShortcut(.defaultAction) }
+                .padding(12)
+        }
+        .frame(width: 520, height: 660)
+    }
+
+    // MARK: Status bar at the bottom of the window
+
+    private var statusBar: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(model.status).font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)   // wraps instead of being cut off
+            Spacer(minLength: 8)
+            if let s = model.source {
+                Label(s.description, systemImage: model.editsGoToUnit ? "dot.radiowaves.left.and.right" : "doc")
+                    .font(.caption).foregroundStyle(model.editsGoToUnit ? .green : .secondary)
+                    .lineLimit(1).truncationMode(.middle)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 7)
+        .frame(maxWidth: .infinity)
+        .background(Color(white: 0.08))
+        .overlay(Rectangle().frame(height: 1).foregroundStyle(Color(white: 0.2)), alignment: .top)
+    }
+
+    // MARK: The page under the panel
+
+    private var pageArea: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                if let j = model.unfinishedStore {
+                    banner(color: .orange,
+                           text: "U\(String(format: "%03d", j.slot)) may not hold what was meant to be stored: a store of "
+                               + "\"\(j.newName.trimmingCharacters(in: .whitespaces))\" started \(j.started.formatted()) "
+                               + "wasn't confirmed (\(j.state)). Its backup is ready: \((j.backupFile as NSString).lastPathComponent)") {
+                        Button("Load backup to restore") { model.restoreUnfinishedStore() }
+                        Button("Dismiss") { model.dismissUnfinishedStore() }
+                    }
+                }
+                if let p = model.projectPatch {
+                    banner(color: .blue, text: "This project has a saved patch: \"\(p.nameLatin1.trimmingCharacters(in: .whitespaces))\". "
+                           + "Nothing has been sent to the unit.") {
+                        Button("Show in editor") { model.showProjectPatch() }
+                        Button("Dismiss") { model.dismissProjectPatch() }
+                    }
+                }
+                if let p = model.patch {
+                    if model.editsLocked {
+                        Text("READ: the controls are locked so the editor matches the unit. Flip the rocker to SEND to edit live.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Group {
+                    switch model.page {
+                    case "COMMON": commonPage(p)
+                    case "LEVEL": page("OUTPUT LEVEL") { ForEach(Levels.params) { ParamRow(spec: $0) } }
+                    case "EQ": page("EQ") {
+                        Toggle("On", isOn: Binding(get: { model.value(EQ.on) == 1 }, set: { model.set(EQ.on, $0 ? 1 : 0) }))
+                        ForEach(EQ.params) { ParamRow(spec: $0) }
+                    }
+                    case "MOD": modulationSection(p)
+                    case "DELAY": delaySection(p)
+                    case "REVERB": reverbSection(p)
+                    case "RSS": rssSection(p)
+                    default:
+                        Text("Choose a page with the EFFECT PARAMETER buttons, COMMON or LEVEL, or step with ◀ ▶.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    }
+                    .disabled(model.editsLocked)
+                } else {
+                    Text("Flip the rocker to read the patch now playing, SELECT a patch, or open a dump file under UTILITY.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func commonPage(_ p: Patch) -> some View {
+        let algo = Tables.algorithms.indices.contains(p.algorithm) ? Tables.algorithms[p.algorithm] : "?"
+        let c1 = p.algorithm == 18
+        let editable = !c1 && !model.storeBusy && (!model.editsGoToUnit || model.sendEnabled)
+        let short = [0: "EQ", 1: "DLY", 2: "REV", 3: "MOD", 4: "RSS"]
+        return page("COMMON") {
+            LabeledContent("Name", value: "\"\(p.nameLatin1.trimmingCharacters(in: .whitespaces))\"")
+            HStack(spacing: 8) {
+                Text("Algorithm").frame(width: 120, alignment: .leading)
+                if editable {
+                    Picker("", selection: Binding(get: { p.algorithm }, set: { model.setAlgorithm($0) })) {
+                        ForEach(0..<18, id: \.self) { Text(Tables.algorithms[$0]).tag($0) }
+                    }
+                    .labelsHidden().frame(width: 90)
+                } else {
+                    Text(algo)
+                }
+            }
+            HStack(spacing: 8) {
+                Text("Effect order").frame(width: 120, alignment: .leading)
+                ForEach(0..<5, id: \.self) { unit in
+                    if unit > 0 { Text("→").foregroundStyle(.secondary) }
+                    if editable && p.units.allSatisfy({ (0...4).contains($0) }) {
+                        Picker("", selection: Binding(get: { p.units[unit] },
+                                                      set: { model.placeEffector($0, inUnit: unit) })) {
+                            ForEach(0..<5, id: \.self) { Text(short[$0]!).tag($0) }
+                        }
+                        .labelsHidden().frame(width: 74)
+                        .help("Unit \(unit + 1). Choosing an effect swaps it with the unit that had it.")
+                    } else {
+                        Text(short[p.units[unit]] ?? "?")
+                    }
+                }
+            }
+            ForEach(0..<3, id: \.self) { ControlAssignView(assign: $0, patch: p) }
+            Text(c1 ? "C1 merges Delay and Modulation, so its algorithm and order can't be changed here."
+                 : "Choosing an effect for a unit swaps it with the unit that had it. The algorithm decides how the "
+                   + "five units are wired (manual pp. 24-26). The unit's screen catches up when it's redrawn.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .font(.body.monospaced())
+    }
+
+    private func banner<Buttons: View>(color: Color, text: String, @ViewBuilder buttons: () -> Buttons) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(text).font(.callout)
+            HStack { buttons() }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(color.opacity(0.6)))
+    }
+
+    /// One parameter page, titled in the display's colour.
+    private func page<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        let body = content()
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.system(size: 13, weight: .heavy).width(.expanded)).foregroundStyle(LCDView.lit)
+            body
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(white: 0.15), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(white: 0.24)))
+    }
+
+    private func modulationSection(_ p: Patch) -> some View {
+        let type = p.word(Modulation.typeOffset)
+        let specs = Modulation.params(type: type)
+        let mono = specs.first { $0.name == "PsMode" }.map { p.word($0.offset) == 5 } ?? true
+        return page("MODULATION") {
+            Toggle("On", isOn: Binding(get: { model.value(Modulation.on) == 1 },
+                                       set: { model.set(Modulation.on, $0 ? 1 : 0) }))
+            TypePicker(block: "MOD", current: type, name: Modulation.typeName(type))
+            ForEach(specs) { spec in
+                ParamRow(spec: spec)
+                if (spec.name == "PsDetct" || spec.name == "PsSrc") && !mono {
+                    Text("The unit shows \(spec.name) as \"...\" unless PsMode is Mono.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if type == 3 || type == 6 { ScaleTableView(patch: p, fourVoice: type == 6) }
+        }
+    }
+
+    private func delaySection(_ p: Patch) -> some View {
+        let type = p.word(Delay.typeOffset)
+        let specs = Delay.params(type: type)
+        let tempoSource = specs.first { $0.name == "TpSrc" }.map { p.word($0.offset) } ?? 0
+        return page("DELAY") {
+            Toggle("On", isOn: Binding(get: { model.value(Delay.on) == 1 }, set: { model.set(Delay.on, $0 ? 1 : 0) }))
+            TypePicker(block: "DELAY", current: type, name: Delay.typeName(type))
+            if type == 1 {
+                Text("3Tap: Dly-2, Dly-3 and FbDly are percentages of Dly-1.").font(.caption).foregroundStyle(.secondary)
+            }
+            if type == 7 && tempoSource != 0 {
+                Text("C1 with a tempo source: the unit uses Tempo × Note, not the delay times stored here.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(specs) { spec in
+                ParamRow(spec: spec)
+                if Delay.displayDiffersFromStored(spec, tempoSource: tempoSource) {
+                    Text("With a tempo source the unit shows \(spec.name) as delay time ÷ beat, not this stored value.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func rssSection(_ p: Patch) -> some View {
+        let type = p.word(RSS.typeOffset)
+        return page("RSS") {
+            Toggle("On", isOn: Binding(get: { model.value(RSS.on) == 1 }, set: { model.set(RSS.on, $0 ? 1 : 0) }))
+            TypePicker(block: "RSS", current: type, name: RSS.typeName(type))
+            ForEach(RSS.params(type: type)) { ParamRow(spec: $0) }
+        }
+    }
+
+    private func reverbSection(_ p: Patch) -> some View {
+        let type = p.word(Reverb.typeOffset)
+        return page("REVERB") {
+            Toggle("On", isOn: Binding(get: { model.value(Reverb.on) == 1 }, set: { model.set(Reverb.on, $0 ? 1 : 0) }))
+            TypePicker(block: "REVERB", current: type, name: Reverb.typeName(type))
+            ForEach(Reverb.params(type: type)) { ParamRow(spec: $0) }
+        }
+    }
+
+    // MARK: Log
+
+    private var logView: some View {
+        ScrollViewReader { proxy in
+            List(model.log) { e in
+                Text(e.text).font(.caption.monospaced()).textSelection(.enabled).id(e.id)
+            }
+            .onChange(of: model.log.count) { _ in
+                if let last = model.log.last { proxy.scrollTo(last.id, anchor: .bottom) }
+            }
+        }
+    }
+}
+
+struct ParamRow: View {
+    @EnvironmentObject var model: EditorModel
+    let spec: ParamSpec
+
+    var body: some View {
+        let raw = model.value(spec)
+        let outside = !spec.range.contains(raw)
+        HStack {
+            Text(spec.name).font(.body.monospaced()).lineLimit(1).frame(width: 120, alignment: .leading)
+            if spec.readOnly {
+                Text("reserved, not editable").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+            } else if let codes = spec.format.menuCodes {
+                Picker("", selection: Binding(get: { raw }, set: { model.set(spec, $0) })) {
+                    ForEach(codes.contains(raw) ? codes : [raw] + codes, id: \.self) { Text(spec.format.display($0)).tag($0) }
+                }
+                .labelsHidden().frame(width: 120)
+                Spacer()
+            } else {
+            Slider(value: Binding(get: { Double(min(max(raw, spec.range.lowerBound), spec.range.upperBound)) },
+                                  set: { model.set(spec, Int($0.rounded())) }),
+                   in: Double(spec.range.lowerBound)...Double(spec.range.upperBound))   // no step: avoids tick marks
+            }
+            Text(spec.format.display(raw) + (outside ? "  (stored \(raw), outside \(spec.range.lowerBound)–\(spec.range.upperBound))" : ""))
+                .font(.body.monospaced()).frame(width: 230, alignment: .trailing)
+                .foregroundStyle(outside ? .orange : .primary)
+        }
+    }
+}
+
+/// A patch number shown the way the unit shows it ("U008", "P026"), with arrows, and typeable: "U123", "p5" or "123".
+/// Without `isPreset` it's User only.
+struct PatchNumberField: View {
+    @Binding var number: Int
+    var isPreset: Binding<Bool>? = nil
+    var showStepper = true
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    private var preset: Bool { isPreset?.wrappedValue ?? false }
+    private var label: String { (preset ? "P" : "U") + String(format: "%03d", number) }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            TextField("", text: $text, prompt: Text("U001"))
+                .labelsHidden()
+                .multilineTextAlignment(.leading)
+                .font(.body.monospaced())
+                .frame(width: 62)
+                .textFieldStyle(.roundedBorder)
+                .focused($focused)
+                .onSubmit(commit)
+                .onChange(of: focused) { f in if !f { commit() } }
+            if showStepper { Stepper("", value: $number, in: 1...128).labelsHidden() }
+        }
+        .fixedSize()
+        .onAppear { text = label }
+        .onChange(of: number) { _ in text = label }
+        .onChange(of: preset) { _ in text = label }
+    }
+
+    private func commit() {
+        var t = text.trimmingCharacters(in: .whitespaces).uppercased()
+        var wantPreset = preset
+        if t.hasPrefix("U") { wantPreset = false; t.removeFirst() } else if t.hasPrefix("P") { wantPreset = true; t.removeFirst() }
+        t = t.replacingOccurrences(of: "-", with: "")
+        guard let n = Int(t), (1...128).contains(n), !(wantPreset && isPreset == nil) else { text = label; return }
+        isPreset?.wrappedValue = wantPreset
+        number = n
+        text = label
+    }
+}
+
+/// The effect's type: a menu when the type can be changed (the patch playing, in SEND), else just its name.
+/// One control assign (COMMON): Target, Min, Max, Source, Mode. Min and Max use the target's own range and units
+/// when its parameter is in the patch's current effect types.
+struct ControlAssignView: View {
+    @EnvironmentObject var model: EditorModel
+    let assign: Int
+    let patch: Patch
+
+    private func spec(_ field: Int, _ range: ClosedRange<Int>, _ format: ValueFormat) -> ParamSpec {
+        ParamSpec(name: ControlAssign.fieldNames[field], offset: ControlAssign.offset(assign: assign, field: field),
+                  range: range, format: format)
+    }
+
+    var body: some View {
+        let o = { ControlAssign.offset(assign: assign, field: $0) }
+        let target = patch.word(o(0)), source = patch.word(o(3)), mode = patch.word(o(4))
+        let tspec = ControlAssign.spec(forTarget: target, in: patch)
+        let canSendTarget = !model.editsGoToUnit || model.sendEnabled
+        VStack(alignment: .leading, spacing: 4) {
+            Divider().padding(.vertical, 2)
+            HStack(spacing: 8) {
+                Text("C\(assign + 1) Target").frame(width: 120, alignment: .leading)
+                if canSendTarget {
+                    Picker("", selection: Binding(get: { target }, set: { model.setControlTarget(assign: assign, to: $0) })) {
+                        if tspec == nil { Text(ControlAssign.targetName(target) + " (not in this patch)").tag(target) }
+                        ForEach(ControlAssign.Group.allCases, id: \.self) { g in
+                            let codes = (0..<240).filter { ControlAssign.group($0) == g && ControlAssign.spec(forTarget: $0, in: patch) != nil }
+                            if !codes.isEmpty {
+                                Section(g.rawValue) { ForEach(codes, id: \.self) { Text(ControlAssign.targetName($0)).tag($0) } }
+                            }
+                        }
+                    }
+                    .labelsHidden().frame(width: 190)
+                } else {
+                    Text(ControlAssign.targetName(target))
+                }
+                Text(source == -1 ? "off (no source)" : "").font(.caption).foregroundStyle(.secondary)
+            }
+            if let t = tspec {
+                ParamRow(spec: spec(1, t.range, t.format))
+                ParamRow(spec: spec(2, t.range, t.format))
+            } else {
+                Text("Min \(patch.word(o(1)))  Max \(patch.word(o(2)))  (the target isn't in this patch's current effect types)")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 8) {
+                Text("Source").frame(width: 120, alignment: .leading)
+                let codes = ControlAssign.sourceCodes
+                Picker("", selection: Binding(get: { source }, set: { model.set(spec(3, -1...100, .plain), $0) })) {
+                    ForEach(codes.contains(source) ? codes : [source] + codes, id: \.self) { Text(ControlAssign.sourceName($0)).tag($0) }
+                }
+                .labelsHidden().frame(width: 120)
+                Text("Mode").frame(width: 50, alignment: .trailing)
+                Picker("", selection: Binding(get: { mode }, set: { model.set(spec(4, 0...1, .plain), $0) })) {
+                    ForEach(0..<2, id: \.self) { Text(ControlAssign.modes[$0]).tag($0) }
+                    if !(0...1).contains(mode) { Text("? (\(mode))").tag(mode) }
+                }
+                .labelsHidden().frame(width: 100)
+            }
+        }
+    }
+}
+
+/// The Harmonist [TBL] user scale: for each voice row, the pitch (semitones) added to each input note C...B.
+struct ScaleTableView: View {
+    @EnvironmentObject var model: EditorModel
+    let patch: Patch
+    let fourVoice: Bool
+
+    private static let notes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+    private var rows: [String] { fourVoice ? ["Voice 1", "Voice 2", "Voice 3", "Voice 4"] : ["1V ↑ rising", "1v ↓ falling", "2V ↑ rising", "2v ↓ falling"] }
+    private func label(_ raw: Int) -> String { raw == 24 ? "0" : String(format: "%+d", raw - 24) }
+    private var canSend: Bool { !model.editsGoToUnit || model.sendEnabled }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Divider().padding(.vertical, 2)
+            Text("[TBL] scale table (semitones added to each input note)")
+            Grid(alignment: .center, horizontalSpacing: 3, verticalSpacing: 3) {
+                GridRow {
+                    Text("").gridColumnAlignment(.leading)
+                    ForEach(Self.notes, id: \.self) { Text($0).font(.caption.monospaced()) }
+                    Text("")
+                }
+                ForEach(0..<4, id: \.self) { r in
+                    GridRow {
+                        Text(rows[r]).font(.caption.monospaced())
+                        ForEach(0..<12, id: \.self) { c in
+                            let i = r * 12 + c, raw = patch.scaleEntry(i)
+                            Menu(label(raw)) {
+                                ForEach((0...48).reversed(), id: \.self) { v in
+                                    Button(label(v)) { model.setScaleEntries([i], to: v) }
+                                }
+                            }
+                            .menuStyle(.borderlessButton).menuIndicator(.hidden)
+                            .font(.caption.monospaced()).frame(width: 34)
+                            .disabled(!canSend)
+                        }
+                        Menu("all") {
+                            ForEach((0...48).reversed(), id: \.self) { v in
+                                Button(label(v)) { model.setScaleEntries(Array(r * 12..<(r + 1) * 12), to: v) }
+                            }
+                        }
+                        .menuStyle(.borderlessButton).font(.caption).frame(width: 36).disabled(!canSend)
+                        .help("Set every note in this row")
+                    }
+                }
+            }
+            Text("The Harmonist always plays this table; the unit shows an interval as USER when the table differs from "
+                 + "what that interval gives. Changing Scale, Key or an Interval rewrites that voice's rows (the editor "
+                 + "reads them back). Each table change sends the whole patch, since the unit ignores single entries."
+                 + (fourVoice ? "" : " For 2 voices, the V row is used when a note is higher than the one before it, "
+                    + "the v row when it's lower (manual p. 32; checked with a tuner on U91)."))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct TypePicker: View {
+    @EnvironmentObject var model: EditorModel
+    let block: String
+    let current: Int
+    let name: String
+
+    var body: some View {
+        let choices = model.typeChoices(block: block)
+        HStack(spacing: 8) {
+            Text("Type").font(.body.monospaced()).frame(width: 120, alignment: .leading)
+            if model.editsGoToUnit && model.sendEnabled && !choices.isEmpty && current < choices.count {
+                Picker("", selection: Binding(get: { current }, set: { model.setType(block: block, to: $0) })) {
+                    ForEach(choices.indices, id: \.self) { Text(choices[$0]).tag($0) }
+                }
+                .labelsHidden().frame(width: 160)
+                Text("The unit sets up the new type (related types keep shared settings, others start from defaults).")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text(name).font(.body.monospaced())
+                Text(choices.isEmpty ? "(C1 types can't be changed here)"
+                     : "(change the type in SEND, on the patch playing)")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}

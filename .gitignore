@@ -1,0 +1,8 @@
+# Build products and local tools (rebuilt from source)
+.venv/
+editor/.build/
+editor/.swiftpm/
+editor/Plugin/build/
+__pycache__/
+*.pyc
+.DS_Store

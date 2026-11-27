@@ -1,0 +1,112 @@
+U17  ' FALLIN DOWN    '   addresses ['02 04 00', '02 05 00', '02 06 00', '02 07 00', '02 08 00']
+units 1..5: EQ -> MODULATION -> DELAY -> REVERB -> RSS
+
+ nib  group      parameter                    raw  reading                confidence
+------------------------------------------------------------------------------------
+0000  COMMON     Name (16 chars)          ' FALLIN DOWN    '  [verified]
+0020  COMMON     ?                              0                         unknown
+0022  COMMON     Algorithm                     18  C1 (#19)               verified
+0024  COMMON     Unit 1 effector                0  EQ                     verified
+0028  COMMON     Unit 2 effector                3  MODULATION             verified
+002C  COMMON     Unit 3 effector                1  DELAY                  verified
+0030  COMMON     Unit 4 effector                2  REVERB                 verified
+0034  COMMON     Unit 5 effector                4  RSS                    verified
+0038  CTRL 1     Target                        28  OUT_L                  verified (display)
+003C  CTRL 1     Min                            0                         verified (display)
+0040  CTRL 1     Max                          100                         verified (display)
+0044  CTRL 1     Source                        -1  ...                    verified (display)
+0048  CTRL 1     Mode                           0  Norml                  verified (display)
+004C  CTRL 2     Target                        29  OUT_R                  verified (display)
+0050  CTRL 2     Min                            0                         verified (display)
+0054  CTRL 2     Max                          100                         verified (display)
+0058  CTRL 2     Source                        -1  ...                    verified (display)
+005C  CTRL 2     Mode                           0  Norml                  verified (display)
+0060  CTRL 3     Target                        28  OUT_L                  verified (display)
+0064  CTRL 3     Min                            0                         verified (display)
+0068  CTRL 3     Max                          100                         verified (display)
+006C  CTRL 3     Source                        -1  ...                    verified (display)
+0070  CTRL 3     Mode                           0  Norml                  verified (display)
+0074  LEVEL      OUT_L                        100  100                    verified (display)
+0078  LEVEL      OUT_R                        100  100                    verified (display)
+007C  LEVEL      Dirct                        101  Thru                   verified (display)
+0080  LEVEL      MBalL                         50  50:50                  verified (display)
+0084  LEVEL      MBalR                         50  50:50                  verified (display)
+0088  LEVEL      M_OUT                        100  100                    verified (display)
+008C  LEVEL      DBalL                          0  100:0                  verified (display)
+0090  LEVEL      DBalR                          0  100:0                  verified (display)
+0094  LEVEL      D_OUT                          0  0                      verified (display)
+0098  LEVEL      RBalL                        100  0:100                  verified (display)
+009C  LEVEL      RBalR                        100  0:100                  verified (display)
+00A0  LEVEL      R_OUT                         60  60                     verified (display)
+00A4  LEVEL      3BalL                        100  0:100                  verified (display)
+00A8  LEVEL      3BalR                        100  0:100                  verified (display)
+00AC  LEVEL      3_OUT                        100  100                    verified (display)
+00B0  EQ         EqCtl                          0  OFF                    verified (display)
+00B4  EQ         LowFq                         39  200 Hz                 verified (display)
+00B8  EQ         LowGn                         48  +0.0 dB                verified (display)
+00BC  EQ         Low_Q                          2  Shelv                  verified (display)
+00C0  EQ         MidFq                         57  562 Hz                 verified (display)
+00C4  EQ         MidGn                         50  +1.0 dB                verified (display)
+00C8  EQ         Mid_Q                          3  0.3                    verified (display)
+00CC  EQ         HigFq                         87  3.17 kHz               verified (display)
+00D0  EQ         HigGn                         36  -6.0 dB                verified (display)
+00D4  EQ         Hig_Q                          2  Shelv                  verified (display)
+00D8  EQ         EQ_Gn                         46  -1.0 dB                verified (display)
+00DC  MODULATION Ctl (on/off)                   1  ON                     verified (display)
+00E0  MODULATION Type                          10  4V-PS (C1)             verified
+00E4  MODULATION PsMode                         0  1                      verified (display)
+00E8  MODULATION PCrm1                         23  -1 semi                verified (display)
+00EC  MODULATION Fine1                         50  +0                     verified (display)
+00F0  MODULATION PCrm2                         22  -2 semi                verified (display)
+00F4  MODULATION Fine2                         50  +0                     verified (display)
+00F8  MODULATION PCrm3                         21  -3 semi                verified (display)
+00FC  MODULATION Fine3                         50  +0                     verified (display)
+0100  MODULATION PCrm4                         20  -4 semi                verified (display)
+0104  MODULATION Fine4                         50  +0                     verified (display)
+0108  MODULATION Lvl-1                        100                         verified (display)
+010C  MODULATION Pan-1                         50  50:50                  verified (display)
+0110  MODULATION Lvl-2                        100                         verified (display)
+0114  MODULATION Pan-2                         50  50:50                  verified (display)
+0118  MODULATION Lvl-3                        100                         verified (display)
+011C  MODULATION Pan-3                         50  50:50                  verified (display)
+0120  MODULATION Lvl-4                        100                         verified (display)
+0124  MODULATION Pan-4                         50  50:50                  verified (display)
+0134  DELAY      Ctl (on/off)                   1  ON                     verified (display)
+0138  DELAY      Type                           7  4Tap (C1)              verified
+013C  DELAY      Dly-1                       1250  125 ms                 verified (display)
+0140  DELAY      Dly-2                       2500  250 ms                 verified (display)
+0144  DELAY      Dly-3                       3750  375 ms                 verified (display)
+0148  DELAY      Dly-4                       5000  500 ms                 verified (display)
+014C  DELAY      FbDly/PsOut                    0  PsOut                  verified (display)
+0150  DELAY      FbLvl                        185  +85                    verified (display)
+0154  DELAY      Tempo                        120  120 BPM                verified (display)
+0158  DELAY      TpSrc                          1  Manu                   verified (display)
+015C  DELAY      Note1                          2  1/4                    verified (display)
+0160  DELAY      Note2                          5  1/2                    verified (display)
+0164  DELAY      Note3                          7  3/4                    verified (display)
+0168  DELAY      Note4                          8  1.0                    verified (display)
+016C  DELAY      NoteF                          0  ...                    verified (display)
+019C  REVERB     Ctl (on/off)                   1  ON                     verified (display)
+01A0  REVERB     Type                           3  Hall1                  verified
+01A4  REVERB     RevTm                        120  1.20 s                 verified (display)
+01A8  REVERB     PrDly                         50  50 ms                  verified (display)
+01AC  REVERB     RSize                          6                         verified (display)
+01B0  REVERB     Dnsty                         50                         verified (display)
+01B4  REVERB     ERLvl                          0                         verified (display)
+01B8  REVERB     LoDFq                         23  80 Hz                  verified (display)
+01BC  REVERB     LoDmp                         47  -0.5 dB                verified (display)
+01C0  REVERB     HiDFq                        100  6.73 kHz               verified (display)
+01C4  REVERB     HiDmp                         45  -1.5 dB                verified (display)
+01C8  REVERB     HiCut                        108  10.6 kHz               verified (display)
+01E4  RSS        Ctl (on/off)                   1  ON                     verified (display)
+01E8  RSS        Type                           0  Paner                  verified
+01EC  RSS        PanSpd                         7                         verified (display)
+01F0  RSS        Dir                            9  CCW 3                  verified (display)
+01F4  RSS        Start                         30  0                      verified (display)
+01F8  RSS        Elev                           3  0                      verified (display)
+01FC  RSS        Trig                           2  Signl                  verified (display)
+013C  DELAY      effective times (Tempo x Note) ms 1:125.0  2:250.0  3:375.0  4:500.0  F:stored  [verified (display)]
+021C  SCALE TBL  Out[V1] C..B             -6 -6 -6 -6 -6 -6 -6 -6 -6 -6 -6 -6  [inferred; unused (Modulation is not a Harmonist)]
+0228  SCALE TBL  Out[V2] C..B             -6 -6 -6 -6 -6 -6 -6 -6 -6 -6 -6 -6  [inferred; unused (Modulation is not a Harmonist)]
+0234  SCALE TBL  Out[V3] C..B             -6 -6 -6 -6 -6 -6 -6 -6 -6 -6 -6 -6  [inferred; unused (Modulation is not a Harmonist)]
+0240  SCALE TBL  Out[V4] C..B             -6 -6 -6 -6 -6 -6 -6 -6 -6 -6 -6 -6  [inferred; unused (Modulation is not a Harmonist)]

@@ -1,0 +1,115 @@
+U11  ' 4TAP DELAY     '   addresses ['01 24 00', '01 25 00', '01 26 00', '01 27 00', '01 28 00']
+units 1..5: EQ -> DELAY -> REVERB -> RSS -> MODULATION
+
+ nib  group      parameter                    raw  reading                confidence
+------------------------------------------------------------------------------------
+0000  COMMON     Name (16 chars)          ' 4TAP DELAY     '  [verified]
+0020  COMMON     ?                              0                         unknown
+0022  COMMON     Algorithm                     15  B7 (#16)               verified
+0024  COMMON     Unit 1 effector                0  EQ                     verified
+0028  COMMON     Unit 2 effector                1  DELAY                  verified
+002C  COMMON     Unit 3 effector                2  REVERB                 verified
+0030  COMMON     Unit 4 effector                4  RSS                    verified
+0034  COMMON     Unit 5 effector                3  MODULATION             verified
+0038  CTRL 1     Target                        28  OUT_L                  verified (display)
+003C  CTRL 1     Min                            0                         verified (display)
+0040  CTRL 1     Max                          100                         verified (display)
+0044  CTRL 1     Source                        -1  ...                    verified (display)
+0048  CTRL 1     Mode                           0  Norml                  verified (display)
+004C  CTRL 2     Target                        29  OUT_R                  verified (display)
+0050  CTRL 2     Min                            0                         verified (display)
+0054  CTRL 2     Max                          100                         verified (display)
+0058  CTRL 2     Source                        -1  ...                    verified (display)
+005C  CTRL 2     Mode                           0  Norml                  verified (display)
+0060  CTRL 3     Target                        28  OUT_L                  verified (display)
+0064  CTRL 3     Min                            0                         verified (display)
+0068  CTRL 3     Max                          100                         verified (display)
+006C  CTRL 3     Source                        -1  ...                    verified (display)
+0070  CTRL 3     Mode                           0  Norml                  verified (display)
+0074  LEVEL      OUT_L                         80  80                     verified (display)
+0078  LEVEL      OUT_R                         80  80                     verified (display)
+007C  LEVEL      Dirct                          0  0                      verified (display)
+0080  LEVEL      MBalL                         50  50:50                  verified (display)
+0084  LEVEL      MBalR                         50  50:50                  verified (display)
+0088  LEVEL      M_OUT                         60  60                     verified (display)
+008C  LEVEL      DBalL                         50  50:50                  verified (display)
+0090  LEVEL      DBalR                         50  50:50                  verified (display)
+0094  LEVEL      D_OUT                         60  60                     verified (display)
+0098  LEVEL      RBalL                         50  50:50                  verified (display)
+009C  LEVEL      RBalR                         50  50:50                  verified (display)
+00A0  LEVEL      R_OUT                         60  60                     verified (display)
+00A4  LEVEL      3BalL                        100  0:100                  verified (display)
+00A8  LEVEL      3BalR                        100  0:100                  verified (display)
+00AC  LEVEL      3_OUT                         80  80                     verified (display)
+00B0  EQ         EqCtl                          0  OFF                    verified (display)
+00B4  EQ         LowFq                         39  200 Hz                 verified (display)
+00B8  EQ         LowGn                         48  +0.0 dB                verified (display)
+00BC  EQ         Low_Q                          2  Shelv                  verified (display)
+00C0  EQ         MidFq                         79  2.00 kHz               verified (display)
+00C4  EQ         MidGn                         48  +0.0 dB                verified (display)
+00C8  EQ         Mid_Q                         10  1.0                    verified (display)
+00CC  EQ         HigFq                         91  4.00 kHz               verified (display)
+00D0  EQ         HigGn                         48  +0.0 dB                verified (display)
+00D4  EQ         Hig_Q                          2  Shelv                  verified (display)
+00D8  EQ         EQ_Gn                         48  +0.0 dB                verified (display)
+00DC  MODULATION Ctl (on/off)                   1  ON                     verified (display)
+00E0  MODULATION Type                           3  2V-HR                  verified
+00E4  MODULATION Scale                          0  Major                  verified (display)
+00E8  MODULATION Key                            0  C                      verified (display)
+00EC  MODULATION Invl1                         21  +Oct                   verified (display)
+00F0  MODULATION Invl2                          7  -Oct                   verified (display)
+00F4  MODULATION Lvl-1                         80                         verified (display)
+00F8  MODULATION Pan-1                          0  100:0                  verified (display)
+00FC  MODULATION Lvl-2                         80                         verified (display)
+0100  MODULATION Pan-2                        100  0:100                  verified (display)
+0104  MODULATION Detct                          0  Norml                  verified (display)
+0108  MODULATION HrSrc                          0  Gnrl1                  verified (display)
+010C  MODULATION TblSrc?                        0                         inferred
+0134  DELAY      Ctl (on/off)                   1  ON                     verified (display)
+0138  DELAY      Type                           2  4Tap                   verified
+013C  DELAY      Dly-1                       2000  200 ms                 verified (display)
+0140  DELAY      Dly-2                       4000  400 ms                 verified (display)
+0144  DELAY      Dly-3                       3000  300 ms                 verified (display)
+0148  DELAY      Dly-4                       6000  600 ms                 verified (display)
+014C  DELAY      FbDly                       2000  200 ms                 verified (display)
+0150  DELAY      FbLvl                        160  +60                    verified (display)
+0154  DELAY      D_Lv1                         80                         verified (display)
+0158  DELAY      D_Lv2                         80                         verified (display)
+015C  DELAY      D_Lv3                         80                         verified (display)
+0160  DELAY      D_Lv4                         80                         verified (display)
+0164  DELAY      DPan1                         30  70:30                  verified (display)
+0168  DELAY      DPan2                         80  20:80                  verified (display)
+016C  DELAY      DPan3                          0  100:0                  verified (display)
+0170  DELAY      DPan4                         50  50:50                  verified (display)
+0174  DELAY      HDpFq                         79  2.00 kHz               verified (display)
+0178  DELAY      HDpGn                         48  +0.0 dB                verified (display)
+017C  DELAY      Tempo                        120  120 BPM                verified (display)
+0180  DELAY      TpSrc                          0  ...                    verified (display)
+0184  DELAY      Note1                          0  ...                    verified (display)
+0188  DELAY      Note2                          0  ...                    verified (display)
+018C  DELAY      Note3                          0  ...                    verified (display)
+0190  DELAY      Note4                          0  ...                    verified (display)
+0194  DELAY      NoteF                          0  ...                    verified (display)
+019C  REVERB     Ctl (on/off)                   1  ON                     verified (display)
+01A0  REVERB     Type                           3  Hall1                  verified
+01A4  REVERB     RevTm                        270  2.70 s                 verified (display)
+01A8  REVERB     PrDly                          0  0 ms                   verified (display)
+01AC  REVERB     RSize                         10                         verified (display)
+01B0  REVERB     Dnsty                         99                         verified (display)
+01B4  REVERB     ERLvl                         70                         verified (display)
+01B8  REVERB     LoDFq                         55  500 Hz                 verified (display)
+01BC  REVERB     LoDmp                         48  +0.0 dB                verified (display)
+01C0  REVERB     HiDFq                         95  5.04 kHz               verified (display)
+01C4  REVERB     HiDmp                         48  +0.0 dB                verified (display)
+01C8  REVERB     HiCut                        119  20.1 kHz               verified (display)
+01E4  RSS        Ctl (on/off)                   1  ON                     verified (display)
+01E8  RSS        Type                           0  Paner                  verified
+01EC  RSS        PanSpd                         7                         verified (display)
+01F0  RSS        Dir                            5  CW                     verified (display)
+01F4  RSS        Start                         30  0                      verified (display)
+01F8  RSS        Elev                           3  0                      verified (display)
+01FC  RSS        Trig                           0  ...                    verified (display)
+021C  SCALE TBL  Out[V1] C..B             +12 +12 +12 +12 +12 +12 +12 +12 +12 +12 +12 +12  [inferred]
+0228  SCALE TBL  Out[v1] C..B             +12 +12 +12 +12 +12 +12 +12 +12 +12 +12 +12 +12  [inferred]
+0234  SCALE TBL  Out[V2] C..B             -12 -12 -12 -12 -12 -12 -12 -12 -12 -12 -12 -12  [inferred]
+0240  SCALE TBL  Out[v2] C..B             -12 -12 -12 -12 -12 -12 -12 -12 -12 -12 -12 -12  [inferred]
