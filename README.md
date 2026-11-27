@@ -61,6 +61,12 @@ swift run SX700Editor      # opens the app
 ## Where we left off (2026-11-26)
 
 **Pick up here (next session):**
+0. **Next, in this order:** (a) the owner's notes on the UI after the 2026-11-26 review (menus, USER note, one-row
+   control assigns; screenshots `docs/screenshots/after_review_*.png`); (b) **Logic automation**: SX-700 settings as
+   plugin parameters Logic can automate (decide which settings, send rate, what happens on a patch change).
+   Then perhaps a patch librarian. Every item below is done. The plugin was rebuilt with the review changes
+   (31 tests, auval) and everything is committed in git. Unit: U8 may still hold the control-assign test
+   (assigns 1-2 Max 0, source CC4) until re-selected; nothing was stored.
 1. **Effect type changes: built and tried in Logic 2026-11-26.** The owner stepped U8's reverb through Room1-Plate
    (16 type changes `60 03 20`, each followed by the two reads; nothing else sent, nothing stored). The owner
    confirmed the number of controls and what they do changed with each type, some settings carrying over and some
