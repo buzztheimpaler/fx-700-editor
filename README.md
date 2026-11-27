@@ -58,9 +58,20 @@ swift run SX700Editor      # opens the app
   pass `Messages.isAllowedToSend` (an RQ1, or a DT1 into `60 xx xx`). Sent messages are logged to
   `~/Library/Logs/SX700Editor/sent_messages.jsonl`.
 
-## Where we left off (2026-11-26)
+## Where we left off (2026-11-27)
 
-**Pick up here (next session):**
+**Start of next session, in order:**
+1. The owner checks why the SX-700 doesn't answer MIDI (power and normal screen, both MIDI cables to the
+   MIDI interface, interface routing, UTILITY Device ID 1). Then one read-only check: `tools/read_patch_number.py`
+   (still "replies: none" at 05:35 on 2026-11-27).
+2. The owner closes and reopens the plugin window in Logic to see the 2026-11-27 build (already rebuilt and
+   registered), and tries Save Setting from the plugin window's settings menu.
+3. BYPASS test, only with the owner's OK after showing the bytes (inferred from booklet Table 1, individual area
+   40, unverified): ON `F0 41 00 7A 12 40 00 02 01 3D F7`, OFF `F0 41 00 7A 12 40 00 02 00 3E F7`. If it works,
+   wire the plugin's BYPASS button to it.
+4. Then Logic automation, then perhaps a patch librarian.
+
+**Pick up here (details):**
 0. **2026-11-27, the owner's UI notes (done, plugin rebuilt, 32 tests, auval):** the manual's full names everywhere (parameters, types, sources, values); notes in their own style (icon, colour, box, bigger text); darker LCD background; scale-table cells are dropdowns; "Scale Table From" (was TblSrc?) shows the source patch; the project no longer keeps a patch (a setting saved from the plugin's own settings menu does, and loading it offers the patch); pushing the knob reloads the patch shown or selects the number; RELOAD replaced by BYPASS (not active: needs a test, booklet Table 1 BYPASS at system offset 00 00 02); algorithm diagrams from the manual pp. 24-26 on COMMON; menus follow the A/B algorithm type rules (manual p. 26). **Open:** the unit stopped answering MIDI on 2026-11-27 (no reply to reads from the plugin or the Python tools): check power, cables, interface routing, Device ID.
 0b. **Earlier plan:** (a) the owner's notes on the UI after the 2026-11-26 review (menus, USER note, one-row
    control assigns; screenshots `docs/screenshots/after_review_*.png`); (b) **Logic automation**: SX-700 settings as
