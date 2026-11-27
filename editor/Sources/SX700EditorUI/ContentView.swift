@@ -180,14 +180,21 @@ public struct ContentView: View {
                     Text(algo + "  " + Algorithms.description(p.algorithm))
                 }
             }
-            AlgorithmDiagram(algorithm: p.algorithm, units: p.units)
-                .padding(.leading, LabelColumn.width + 8).padding(.vertical, 4)
-            Text(Algorithms.family(p.algorithm) == .a
-                 ? "A algorithms: Modulation up to 2 Voices Pitch Shifter; every Delay type; RSS including Quad 3D."
-                 : Algorithms.family(p.algorithm) == .b
-                   ? "B algorithms: every Modulation type; Delay only Simple, 3 Tap, 4 Tap or Stereo; RSS without Quad 3D."
-                   : "C1: EQ, then Delay and Modulation combined (4 Tap Delay + 4 Voices Pitch Shifter), then Reverb and RSS side by side.")
-                .note().padding(.leading, LabelColumn.width + 8)
+            HStack(alignment: .top, spacing: 8) {
+                // the A/B/C1 rule sits in the label column, beside the drawing; the full list is in the tooltip
+                LeftNote(text: Algorithms.family(p.algorithm) == .a
+                         ? "A: every Delay type and Quad 3D, fewer Modulation types."
+                         : Algorithms.family(p.algorithm) == .b
+                           ? "B: every Modulation type, fewer Delay types, no Quad 3D."
+                           : "C1: Delay and Modulation combined; fixed here.")
+                    .help(Algorithms.family(p.algorithm) == .a
+                          ? "A algorithms: Modulation up to 2 Voices Pitch Shifter; every Delay type; RSS including Quad 3D."
+                          : Algorithms.family(p.algorithm) == .b
+                            ? "B algorithms: every Modulation type; Delay only Simple, 3 Tap, 4 Tap or Stereo; RSS without Quad 3D."
+                            : "C1: EQ, then Delay and Modulation combined (4 Tap Delay + 4 Voices Pitch Shifter), then Reverb and RSS side by side.")
+                AlgorithmDiagram(algorithm: p.algorithm, units: p.units)
+            }
+            .padding(.vertical, 4)
             HStack(spacing: 8) {
                 Text("Effect order").frame(width: LabelColumn.width, alignment: .leading)
                 ForEach(0..<5, id: \.self) { unit in
@@ -198,16 +205,14 @@ public struct ContentView: View {
                             ForEach(0..<5, id: \.self) { Text(short[$0]!).tag($0) }
                         }
                         .labelsHidden().frame(width: 118)
-                        .help("Unit \(unit + 1). Choosing an effect swaps it with the unit that had it.")
+                        .help("Unit \(unit + 1). Effects swap places if changed.")
                     } else {
                         Text(short[p.units[unit]] ?? "?")
                     }
                 }
             }
+            LeftNote(text: c1 ? "C1: the order is fixed." : "Effects swap places if changed.")
             ForEach(0..<3, id: \.self) { ControlAssignView(assign: $0, patch: p) }
-            Text(c1 ? "C1 merges Delay and Modulation, so its algorithm and order can't be changed here."
-                 : "Picking an effect for a unit swaps it with the unit that had it.")
-                .note()
         }
     }
 
@@ -244,16 +249,15 @@ public struct ContentView: View {
                                        set: { model.set(Modulation.on, $0 ? 1 : 0) }))
             TypePicker(block: "MOD", current: type, name: Modulation.typeName(type))
             ForEach(specs) { spec in
-                ParamRow(spec: spec)
+                var notes: [String] = []
                 if (type == 3 || type == 6), spec.name.hasPrefix("Invl"), let v = Int(spec.name.dropFirst(4)),
                    Harmonist.showsUser(p, voice: v - 1) {
-                    Text("The unit shows USER here: the scale table no longer matches this interval.")
-                        .note().padding(.leading, 128)
+                    notes.append("The unit shows USER: the scale table no longer matches.")
                 }
                 if (spec.name == "PsDetct" || spec.name == "PsSrc") && !mono {
-                    Text("The unit shows \(spec.name) as \"...\" unless PsMode is Mono.")
-                        .note()
+                    notes.append("The unit shows \"...\" unless \(Names.param("PsMode")) is Mono.")
                 }
+                return ParamRow(spec: spec, notes: notes)
             }
             if type == 3 || type == 6 { ScaleTableView(patch: p, fourVoice: type == 6) }
         }
@@ -265,20 +269,11 @@ public struct ContentView: View {
         let tempoSource = specs.first { $0.name == "TpSrc" }.map { p.word($0.offset) } ?? 0
         return page("DELAY") {
             Toggle("On", isOn: Binding(get: { model.value(Delay.on) == 1 }, set: { model.set(Delay.on, $0 ? 1 : 0) }))
-            TypePicker(block: "DELAY", current: type, name: Delay.typeName(type))
-            if type == 1 {
-                Text("3Tap: Dly-2, Dly-3 and FbDly are percentages of Dly-1.").note()
-            }
-            if type == 7 && tempoSource != 0 {
-                Text("C1 with a tempo source: the unit uses Tempo × Note, not the delay times stored here.")
-                    .note()
-            }
+            TypePicker(block: "DELAY", current: type, name: Delay.typeName(type),
+                       extraNotes: type == 7 && tempoSource != 0 ? ["With a tempo source, C1 uses Tempo × Note, not the stored times."] : [])
             ForEach(specs) { spec in
-                ParamRow(spec: spec)
-                if Delay.displayDiffersFromStored(spec, tempoSource: tempoSource) {
-                    Text("With a tempo source the unit shows \(spec.name) as delay time ÷ beat, not this stored value.")
-                        .note()
-                }
+                ParamRow(spec: spec, notes: Delay.displayDiffersFromStored(spec, tempoSource: tempoSource)
+                         ? ["With a tempo source the unit shows delay time ÷ beat."] : [])
             }
         }
     }
@@ -318,16 +313,24 @@ public struct ContentView: View {
 struct ParamRow: View {
     @EnvironmentObject var model: EditorModel
     let spec: ParamSpec
+    var notes: [String] = []      // shown under the name, in the label column
 
     var body: some View {
         let raw = model.value(spec)
+        let allNotes = (spec.readOnly ? ["Set on the unit ([TBL] Edit, NUMBER knob)."] : []) + notes
+        VStack(alignment: .leading, spacing: 3) {
+            row(raw)
+            ForEach(allNotes, id: \.self) { LeftNote(text: $0) }
+        }
+    }
+
+    private func row(_ raw: Int) -> some View {
         let outside = !spec.range.contains(raw)
         let menu = spec.format.menuCodes ?? (spec.format.isChoice && spec.range.count <= 16 ? Array(spec.range) : nil)
-        HStack {
+        return HStack {
             Text(spec.label).lineLimit(1).frame(width: LabelColumn.width, alignment: .leading).help(spec.name)
             if spec.readOnly {
                 Text(spec.format.display(raw))
-                Text("set on the unit ([TBL] Edit, NUMBER knob)").note()
                 Spacer()
             } else if let codes = menu {
                 Picker("", selection: Binding(get: { raw }, set: { model.set(spec, $0) })) {
@@ -445,8 +448,7 @@ struct ControlAssignView: View {
                     ParamRow(spec: spec(1, t.range, t.format))
                     ParamRow(spec: spec(2, t.range, t.format))
                 } else {
-                    Text("Min \(patch.word(o(1)))  Max \(patch.word(o(2)))  (the target isn't in this patch's current effect types)")
-                        .note()
+                    LeftNote(text: "Min \(patch.word(o(1))), Max \(patch.word(o(2))): the target isn't in this patch's effect types.")
                 }
             }
         }
@@ -507,24 +509,27 @@ struct TypePicker: View {
     let block: String
     let current: Int
     let name: String
+    var extraNotes: [String] = []
 
     var body: some View {
         let choices = model.typeChoices(block: block)
-        HStack(spacing: 8) {
-            Text("Effect Type").frame(width: LabelColumn.width, alignment: .leading)
-            if model.editsGoToUnit && model.sendEnabled && choices.contains(current) {
-                Picker("", selection: Binding(get: { current }, set: { model.setType(block: block, to: $0) })) {
-                    ForEach(choices, id: \.self) { Text(Names.type(block: block, $0)).tag($0) }
+        let editable = model.editsGoToUnit && model.sendEnabled && choices.contains(current)
+        let notes = [editable ? "Shared settings carry over; the rest start from defaults."
+                     : choices.isEmpty ? "C1 types can't be changed here."
+                     : "Change the type in SEND, on the patch playing."] + extraNotes
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 8) {
+                Text("Effect Type").frame(width: LabelColumn.width, alignment: .leading)
+                if editable {
+                    Picker("", selection: Binding(get: { current }, set: { model.setType(block: block, to: $0) })) {
+                        ForEach(choices, id: \.self) { Text(Names.type(block: block, $0)).tag($0) }
+                    }
+                    .labelsHidden().frame(width: 230)
+                } else {
+                    Text(Names.type(block: block, current))
                 }
-                .labelsHidden().frame(width: 230)
-                Text("The unit sets up the new type (related types keep shared settings, others start from defaults).")
-                    .note()
-            } else {
-                Text(Names.type(block: block, current))
-                Text(choices.isEmpty ? "(C1 types can't be changed here)"
-                     : "(change the type in SEND, on the patch playing)")
-                    .note()
             }
+            ForEach(notes, id: \.self) { LeftNote(text: $0) }
         }
     }
 }
@@ -547,6 +552,15 @@ struct NoteStyle: ViewModifier {
 
 extension View {
     func note() -> some View { modifier(NoteStyle()) }
+}
+
+/// A note that belongs to one row: it sits under that row's name, inside the label column, so it stays out of the
+/// way of the controls.
+struct LeftNote: View {
+    let text: String
+    var body: some View {
+        Text(text).note().frame(width: LabelColumn.width, alignment: .leading)
+    }
 }
 
 /// Width of the name column on every page (full names from the manual).
