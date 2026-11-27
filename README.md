@@ -88,7 +88,7 @@ swift run SX700Editor      # opens the app
    differed from the clean backup only in the reserved byte 0x020; then restored exactly from the Mac with the
    approved Stage 3 restore, SHA-256 `1d12889d…`, read back identical to the clean dump). Previously: WRITE (store) from the plugin with the new look
    hasn't been run on the unit since the redesign (it was tested in the app in Stage 3).
-4. **Housekeeping:** the folder still isn't a git repository (nothing has ever been committed); the plugin's slot
+4. **Housekeeping:** ~~git~~ done 2026-11-26: the folder is a local git repository (branch `main`, no remote; commits use a placeholder name set only in this repo; `.venv` and build folders are ignored). The plugin's slot
    backups and send log can be copied into `backups/` with UTILITY > Export.
 
 Where things stand: the plugin (SX-700 Editor, in Logic) reads, edits live in SEND, renames, selects, stores with
