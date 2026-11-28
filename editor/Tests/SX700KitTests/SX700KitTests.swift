@@ -5,8 +5,15 @@ import Testing
 /// editor/Tests/SX700KitTests/ -> project root
 private let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     .deletingLastPathComponent().deletingLastPathComponent()
-private let cleanDump = root.appendingPathComponent(
-    "backups/SX-700_bulk_20261125-174752_post-factory-reset-clean.syx")
+/// The clean factory-reset bulk dump, found by its name's ending (backups/ stays on the owner's Mac, not in the repo).
+private let cleanDump: URL = {
+    let dir = root.appendingPathComponent("backups")
+    let name = (try? FileManager.default.contentsOfDirectory(atPath: dir.path))?
+        .first { $0.hasSuffix("post-factory-reset-clean.syx") } ?? "post-factory-reset-clean.syx"
+    return dir.appendingPathComponent(name)
+}()
+/// Tests that compare against dumps read from the unit run only where backups/ is present (the owner's Mac).
+private let hasPrivateBackups = FileManager.default.fileExists(atPath: cleanDump.path)
 private let rq1Reply = root.appendingPathComponent("backups/SX-700_rq1_U118_size587_20261125-173926.syx")
 private let golden = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     .appendingPathComponent("Fixtures/golden_patches.json")
@@ -40,7 +47,7 @@ private func bytes(_ s: String) -> [UInt8] { s.split(separator: " ").map { UInt8
     #expect(throws: MessageError.self) { try Messages.liveEdit(offset: 0x1A4, value: 70000) }
 }
 
-@Test func nameCharacterEdits() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func nameCharacterEdits() throws {
     // 'S' (53H) as the first character: 60 00 00, nibbles 05 03; checksum: 60+00+00+05+03 = 104; 128-104 = 24 = 18H
     #expect(hex(try Messages.liveNameCharacter(index: 0, byte: 0x53)) == "F0 41 00 7A 12 60 00 00 05 03 18 F7")
     // last character at 60 00 1E
@@ -61,7 +68,7 @@ private func bytes(_ s: String) -> [UInt8] { s.split(separator: " ").map { UInt8
     #expect(p.nameLatin1 == "SX-700 EDITOR   ")
 }
 
-@Test func temporaryLoadMatchesTheApprovedTest() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func temporaryLoadMatchesTheApprovedTest() throws {
     // The owner-approved test that worked on the unit: the playing U128 renamed " ROTARY & RSx" (SHA-256 8d5fa8b6...).
     let rq = SysEx.split([UInt8](try Data(contentsOf: root.appendingPathComponent(
         "backups/SX-700_rq1_temporary_size588_20261126-131100.syx"))))
@@ -92,7 +99,7 @@ private func bytes(_ s: String) -> [UInt8] { s.split(separator: " ").map { UInt8
     #expect(!Messages.isAllowedToSend(bytes("F0 41 00 7A 12 60 00 00 02 00 1E F7")))   // a name character
 }
 
-@Test func effectOrderMatchesTheApprovedTest() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func effectOrderMatchesTheApprovedTest() throws {
     // The owner-approved order test that worked on the unit: U8 units 2 and 3 swapped (SHA-256 4c53f007...).
     let rq = SysEx.split([UInt8](try Data(contentsOf: root.appendingPathComponent(
         "backups/SX-700_rq1_temporary_size588_20261126-175754.syx"))))
@@ -122,7 +129,7 @@ private func bytes(_ s: String) -> [UInt8] { s.split(separator: " ").map { UInt8
     #expect(Messages.patchNumber(fromReply: bytes("F0 41 00 7A 12 20 00 00 08 01 57 F7")) == nil)
 }
 
-@Test func sendGuardRejectsWritesAndCommands() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func sendGuardRejectsWritesAndCommands() throws {
     let rejected = [
         "F0 41 00 7A 12 01 67 20 00 00 00 06 72 F7",      // booklet Ex. 3: write to stored User 15
         "F0 41 00 7A 12 61 01 00 00 1E F7",                // Sound Change Request
@@ -141,7 +148,7 @@ private func bytes(_ s: String) -> [UInt8] { s.split(separator: " ").map { UInt8
 
 private func loadDump() throws -> BulkDump { BulkDump(bytes: [UInt8](try Data(contentsOf: cleanDump))) }
 
-@Test func cleanDumpParses() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func cleanDumpParses() throws {
     let d = try loadDump()
     #expect(d.messages.count == 644)        // system, map, 128 x 5 patch blocks, end marker (also a DT1)
     #expect(d.badChecksums == 0)
@@ -149,7 +156,7 @@ private func loadDump() throws -> BulkDump { BulkDump(bytes: [UInt8](try Data(co
     #expect(d.patch(10)?.nameLatin1 == " PHASE CHORUS   ")
 }
 
-@Test func assemblerRebuildsU118FromRQ1Reply() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func assemblerRebuildsU118FromRQ1Reply() throws {
     var a = PatchAssembler(base: .userPatch(118))
     for m in SysEx.split([UInt8](try Data(contentsOf: rq1Reply))) { a.add(DT1(m)!) }
     #expect(a.isComplete && a.badChecksums == 0)
@@ -162,7 +169,7 @@ private struct Golden: Decodable {
     let patches: [P]
 }
 
-@Test func reverbMatchesPythonDecoderOnAll128Patches() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func reverbMatchesPythonDecoderOnAll128Patches() throws {
     let g = try JSONDecoder().decode(Golden.self, from: Data(contentsOf: golden))
     let d = try loadDump()
     var checked = 0
@@ -190,7 +197,7 @@ private struct Golden: Decodable {
 
 // MARK: - Stage 3: select and store
 
-@Test func storeBuilderReproducesTheUnitsOwnDumpForEverySlot() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func storeBuilderReproducesTheUnitsOwnDumpForEverySlot() throws {
     let raw = SysEx.split([UInt8](try Data(contentsOf: cleanDump)))
     let byAddress = Dictionary(uniqueKeysWithValues: raw.map { (Address($0[5], $0[6], $0[7]), $0) })
     let d = try loadDump()
@@ -241,7 +248,7 @@ private struct Golden: Decodable {
     }
 }
 
-@Test func levelsAndEQMatchPythonDecoderOnAll128Patches() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func levelsAndEQMatchPythonDecoderOnAll128Patches() throws {
     let g = try JSONDecoder().decode(Golden.self, from: Data(contentsOf: golden))
     let d = try loadDump()
     var checked = 0
@@ -262,7 +269,7 @@ private struct Golden: Decodable {
     #expect(checked == 128 * 26)
 }
 
-@Test func levelAndEQValuesFitTheRanges() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func levelAndEQValuesFitTheRanges() throws {
     let d = try loadDump()
     var outside: [String] = []
     for n in 1...128 {
@@ -284,7 +291,7 @@ private struct Golden: Decodable {
     // checksum by hand: 60+01+50+00+00+03+08 = 188; 188 mod 128 = 60; 128 - 60 = 68 = 44h
 }
 
-@Test func delayMatchesPythonDecoderOnAll128Patches() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func delayMatchesPythonDecoderOnAll128Patches() throws {
     let g = try JSONDecoder().decode(Golden.self, from: Data(contentsOf: golden))
     let d = try loadDump()
     var checked = 0
@@ -311,7 +318,7 @@ private struct Golden: Decodable {
     #expect(checked > 1800)
 }
 
-@Test func modulationMatchesPythonDecoderOnAll128Patches() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func modulationMatchesPythonDecoderOnAll128Patches() throws {
     let g = try JSONDecoder().decode(Golden.self, from: Data(contentsOf: golden))
     let d = try loadDump()
     var checked = 0
@@ -337,7 +344,7 @@ private struct Golden: Decodable {
     #expect(checked > 1000)
 }
 
-@Test func modulationValuesFitTheRanges() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func modulationValuesFitTheRanges() throws {
     let d = try loadDump()
     var outside: [String] = []
     for n in 1...128 {
@@ -349,7 +356,7 @@ private struct Golden: Decodable {
     #expect(outside == [], "\(outside)")
 }
 
-@Test func rssMatchesPythonDecoderOnAll128Patches() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func rssMatchesPythonDecoderOnAll128Patches() throws {
     let g = try JSONDecoder().decode(Golden.self, from: Data(contentsOf: golden))
     let d = try loadDump()
     var checked = 0
@@ -375,7 +382,7 @@ private struct Golden: Decodable {
     #expect(checked > 600)
 }
 
-@Test func rssValuesFitTheRanges() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func rssValuesFitTheRanges() throws {
     let d = try loadDump()
     var outside: [String] = []
     for n in 1...128 {
@@ -387,7 +394,7 @@ private struct Golden: Decodable {
     #expect(outside == [], "\(outside)")
 }
 
-@Test func delayValuesFitTheRanges() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func delayValuesFitTheRanges() throws {
     let d = try loadDump()
     var outside: [String] = []
     for n in 1...128 {
@@ -399,7 +406,7 @@ private struct Golden: Decodable {
     #expect(outside == [], "\(outside)")
 }
 
-@Test func reverbValuesInFactoryPatchesFitTheRanges() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func reverbValuesInFactoryPatchesFitTheRanges() throws {
     // Every factory patch's reverb values should be inside the ranges the controls allow, except known quirks.
     let d = try loadDump()
     var outside: [String] = []
@@ -412,7 +419,7 @@ private struct Golden: Decodable {
     #expect(outside == ["U46 EnvL2=760"], "\(outside)")
 }
 
-@Test func controlAssigns() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func controlAssigns() throws {
     // the two live edits sent 2026-11-26 with the owner's OK (U8 assign 1 Max 90, Source CC4); both read back exactly
     #expect(hex(try Messages.liveEdit(offset: ControlAssign.offset(assign: 0, field: 2), value: 90))
             == "F0 41 00 7A 12 60 00 40 00 00 05 0A 51 F7")
@@ -454,7 +461,7 @@ private struct Golden: Decodable {
     #expect(f.text(35) == "?" && f.menuCodes?.count == 4 + 31 + 32)
 }
 
-@Test func scaleTableMatchesTheApprovedTest() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func scaleTableMatchesTheApprovedTest() throws {
     // The owner-approved test that worked on the unit (heard: the fifth became an octave): U91 "MINOR CHORD" with
     // voice 1's rows (entries 0-23) set from +7 to +12 semitones, sent as the whole patch (SHA-256 e5f04702...).
     let rq = SysEx.split([UInt8](try Data(contentsOf: root.appendingPathComponent(
@@ -473,7 +480,7 @@ private struct Golden: Decodable {
     #expect(!Messages.isAllowedToSend(bytes("F0 41 00 7A 12 60 04 1C 24 5C F7")))
 }
 
-@Test func harmonistUserDisplay() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func harmonistUserDisplay() throws {
     let dump = try loadDump()
     // U91 "MINOR CHORD": table +7 / +3 against intervals +3rd / -3rd; the unit showed USER for both voices
     let u91 = try #require(dump.patch(91))
@@ -493,7 +500,7 @@ private struct Golden: Decodable {
     #expect(Harmonist.offset(degree: 5, interval: 17, scale: 1) == 6)          // A♭ up a 4th in C minor = D
 }
 
-@Test func algorithmRules() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func algorithmRules() throws {
     // every unit appears exactly once in every layout
     func units(_ n: [Algorithms.Node]) -> [Int] {
         n.flatMap { node -> [Int] in
@@ -538,7 +545,7 @@ private struct Golden: Decodable {
 
 /// The built-in Preset names (read from the unit 2026-11-27): 128 names of 16 bytes, and, as found then, the same as
 /// the factory User patches in the factory-reset backup (names and algorithms).
-@Test func presetNamesMatchTheFactoryUsers() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func presetNamesMatchTheFactoryUsers() throws {
     #expect(PresetNames.names.count == 128 && PresetNames.algorithms.count == 128)
     #expect(PresetNames.names.allSatisfy { $0.count == 16 })
     #expect(String(decoding: PresetNames.names[0], as: UTF8.self) == " WIDE REVERB    ")
@@ -551,7 +558,7 @@ private struct Golden: Decodable {
 }
 
 /// The cached Control target menu lists exactly the targets a full check of all 240 finds, for every patch.
-@Test func controlTargetMenuMatchesFullCheck() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func controlTargetMenuMatchesFullCheck() throws {
     let d = try loadDump()
     for n in 1...128 {
         let p = try #require(d.patch(n))
@@ -580,7 +587,7 @@ private struct Golden: Decodable {
 }
 
 /// Logic automation: the fixed parameters, slot targets that follow the effect types, and value conversion.
-@Test func automationMapping() throws {
+@Test(.enabled(if: hasPrivateBackups, "needs the private backups/ folder")) func automationMapping() throws {
     let d = try loadDump()
     let u8 = try #require(d.patch(8))                     // LARGE HALL #1: Hall 2 reverb
     #expect(Automation.Param.allCases.count == 16)

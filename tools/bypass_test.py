@@ -7,6 +7,7 @@
 
 Only these exact bytes can be sent. Each send is logged to logs/sent_messages.jsonl."""
 import json
+import os
 import sys
 import time
 from datetime import datetime
@@ -14,7 +15,7 @@ from datetime import datetime
 import mido
 
 mido.set_backend("mido.backends.rtmidi")
-PORT = "the MIDI interface"
+PORT = os.environ.get("SX700_PORT") or sys.exit("Set SX700_PORT to your MIDI interface's port name (tools/list_ports.py lists them).")
 APPROVED = {
     "read": "F0 41 00 7A 11 00 00 00 00 00 06 7A F7",
     "on": "F0 41 00 7A 12 40 00 02 01 3D F7",

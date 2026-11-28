@@ -117,8 +117,13 @@ public final class EditorModel: ObservableObject {
     public let host: EditorHost
     @Published var sources: [MIDIPort] = []
     @Published var destinations: [MIDIPort] = []
-    @Published var inPort: MIDIPort? { didSet { midi.listen(to: inPort) } }
-    @Published var outPort: MIDIPort?
+    @Published var inPort: MIDIPort? {
+        didSet { midi.listen(to: inPort); if let n = inPort?.name { UserDefaults.standard.set(n, forKey: Self.inPortKey) } }
+    }
+    @Published var outPort: MIDIPort? {
+        didSet { if let n = outPort?.name { UserDefaults.standard.set(n, forKey: Self.outPortKey) } }
+    }
+    private static let inPortKey = "lastInPort", outPortKey = "lastOutPort"
     /// The rocker: SEND (true) = live editing, select and store go to the unit. READ (false, the default) = only
     /// read requests go out, which change nothing on the unit, and the sliders for the unit's patch are locked.
     @Published var sendEnabled = false {
@@ -228,9 +233,10 @@ public final class EditorModel: ObservableObject {
         midi.onSysex = { [weak self] m in self?.received(m) }
         midi.onSetupChanged = { [weak self] in self?.refreshPorts() }
         refreshPorts()
-        // Default to the port the SX-700 is wired to in this studio, if present.
-        inPort = sources.first { $0.name == "the MIDI interface" }
-        outPort = destinations.first { $0.name == "the MIDI interface" }
+        // Default to the ports chosen last time, if present (a Logic project's own ports replace these).
+        let saved = UserDefaults.standard
+        inPort = sources.first { $0.name == saved.string(forKey: Self.inPortKey) }
+        outPort = destinations.first { $0.name == saved.string(forKey: Self.outPortKey) }
         // .common run-loop modes: a timer in the default mode doesn't fire while the mouse is dragging a slider
         // (the run loop is in event-tracking mode), so edits would only go out on mouse-up.
         let t = Timer(timeInterval: Self.sendInterval, repeats: true) { [weak self] _ in

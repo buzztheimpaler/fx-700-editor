@@ -11,7 +11,7 @@ Optional --name renames it (16 characters, ASCII 0x20-0x7E, padded with spaces).
 
 usage:
   store_patch.py --slot 128 --source backups/<backup>.syx --name "SX-700 EDITOR"          (dry run)
-  store_patch.py ... --send --out-port "the MIDI interface" --confirm-sha <sha256>
+  store_patch.py ... --send --out-port "YOUR PORT NAME" --confirm-sha <sha256>
 """
 import argparse
 import hashlib

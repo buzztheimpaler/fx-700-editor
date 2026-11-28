@@ -2,6 +2,7 @@
 """Send ONE read request for 61 04 00 (2 nibbles: the Exclusive Program Change setting) and print the reply.
 A read changes nothing on the unit. Logs to logs/sent_messages.jsonl."""
 import json
+import os
 import sys
 import time
 from datetime import datetime
@@ -9,7 +10,7 @@ from datetime import datetime
 import mido
 
 mido.set_backend("mido.backends.rtmidi")
-PORT = "the MIDI interface"
+PORT = os.environ.get("SX700_PORT") or sys.exit("Set SX700_PORT to your MIDI interface's port name (tools/list_ports.py lists them).")
 MSG = bytes.fromhex("F0 41 00 7A 11 61 04 00 00 00 02 19 F7")
 
 

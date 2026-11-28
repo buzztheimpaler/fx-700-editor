@@ -5,8 +5,10 @@ tested P001 read (`F0 41 00 7A 11 10 04 00 00 04 4C 1C F7`), at `10 04 00` + `00
 Saves every reply to backups/SX-700_presets_<stamp>.syx (+ a manifest), writes the names and algorithms to
 backups/SX-700_presets_<stamp>.json, and compares each Preset with the same-numbered User patch in the
 factory-reset backup. Each request is logged to logs/sent_messages.jsonl."""
+import glob
 import hashlib
 import json
+import os
 import sys
 import time
 from datetime import datetime
@@ -14,8 +16,8 @@ from datetime import datetime
 import mido
 
 mido.set_backend("mido.backends.rtmidi")
-PORT = "the MIDI interface"
-CLEAN = "backups/SX-700_bulk_20261125-174752_post-factory-reset-clean.syx"
+PORT = os.environ.get("SX700_PORT") or sys.exit("Set SX700_PORT to your MIDI interface's port name (tools/list_ports.py lists them).")
+CLEAN = next(iter(sorted(glob.glob("backups/*post-factory-reset-clean.syx"))), "backups/post-factory-reset-clean.syx")
 
 
 def rq1(n: int) -> bytes:

@@ -102,8 +102,6 @@ public final class AudioUnitViewController: AUViewController, AUAudioUnitFactory
         log("sees \(sources.count) MIDI sources and \(destinations.count) destinations")
         outPopup.addItems(withTitles: destinations.map(Self.name))
         inPopup.addItems(withTitles: sources.map(Self.name))
-        if let k = destinations.firstIndex(where: { Self.name($0) == "the MIDI interface" }) { outPopup.selectItem(at: k) }
-        if let k = sources.firstIndex(where: { Self.name($0) == "the MIDI interface" }) { inPopup.selectItem(at: k) }
         portsChanged()
         log("nothing has been sent")
     }

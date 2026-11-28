@@ -6,6 +6,7 @@ each reply, its timing, and the patch name in it. Reads change nothing on the un
   u1-name   F0 41 00 7A 11 00 04 00 00 00 20 5C F7   U001, name only (does a short read work?)
   p1-name   F0 41 00 7A 11 10 04 00 00 00 20 4C F7   P001, name only"""
 import json
+import os
 import sys
 import time
 from datetime import datetime
@@ -13,7 +14,7 @@ from datetime import datetime
 import mido
 
 mido.set_backend("mido.backends.rtmidi")
-PORT = "the MIDI interface"
+PORT = os.environ.get("SX700_PORT") or sys.exit("Set SX700_PORT to your MIDI interface's port name (tools/list_ports.py lists them).")
 APPROVED = [
     ("p1-full", "F0 41 00 7A 11 10 04 00 00 04 4C 1C F7"),
     ("u1-name", "F0 41 00 7A 11 00 04 00 00 00 20 5C F7"),
