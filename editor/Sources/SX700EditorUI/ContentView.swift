@@ -9,13 +9,27 @@ public struct ContentView: View {
 
     public init() {}
 
+    /// The smallest size the editor lays itself out at; a smaller window (Logic's plugin window below about 66%)
+    /// shows the whole editor scaled down instead of cutting it off.
+    static let minSize = CGSize(width: 760, height: 560)
+
     public var body: some View {
+        GeometryReader { g in
+            let s = min(1, g.size.width / Self.minSize.width, g.size.height / Self.minSize.height)
+            editor
+                .frame(width: g.size.width / s, height: g.size.height / s)
+                .scaleEffect(s, anchor: .topLeading)
+                .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
+        }
+        .background(Color(white: 0.11))
+    }
+
+    private var editor: some View {
         VStack(spacing: 0) {
             ScaledPanel()
             pageArea
             statusBar
         }
-        .frame(minWidth: 760, minHeight: 560)
         .background(Color(white: 0.11))
         // the knob / LCD state and the log have their own objects, watched only by the panel and the log view
         .environmentObject(model.panel)
@@ -455,13 +469,13 @@ struct ControlAssignView: View {
                 } else {
                     Text(Names.param(ControlAssign.targetName(target)))
                 }
-                Text("from").foregroundStyle(.secondary)
+                Text("from").foregroundStyle(.secondary).fixedSize()
                 let codes = ControlAssign.sourceCodes
                 Picker("", selection: Binding(get: { source }, set: { model.set(spec(3, -1...100, .plain), $0) })) {
                     ForEach(codes.contains(source) ? codes : [source] + codes, id: \.self) { Text(Names.value(ControlAssign.sourceName($0))).tag($0) }
                 }
                 .labelsHidden().frame(width: 120)
-                Text("mode").foregroundStyle(.secondary)
+                Text("mode").foregroundStyle(.secondary).fixedSize()
                 Picker("", selection: Binding(get: { mode }, set: { model.set(spec(4, 0...1, .plain), $0) })) {
                     ForEach(0..<2, id: \.self) { Text(Names.value(ControlAssign.modes[$0])).tag($0) }
                     if !(0...1).contains(mode) { Text("? (\(mode))").tag(mode) }

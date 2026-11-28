@@ -75,21 +75,24 @@ public enum Automation {
         }
     }
 
+    /// A block's settings for every effect type it has.
+    static func allTypeLists(_ b: String) -> [[ParamSpec]] {
+        switch b {
+        case "LEVEL": return [Levels.params]
+        case "EQ": return [EQ.params]
+        case "MOD": return (0...10).map { Modulation.params(type: $0) }
+        case "DELAY": return (0...7).map { Delay.params(type: $0) }
+        case "REVERB": return (0...7).map { Reverb.params(type: $0) }
+        case "RSS": return (0...3).map { RSS.params(type: $0) }
+        default: return []
+        }
+    }
+
     /// Every setting a slot can be assigned to, by block, each with its full name (first use of a name wins).
     public static let assignable: [(block: String, targets: [(target: Target, label: String)])] = {
-        let typeCounts = ["MOD": 0...10, "DELAY": 0...7, "REVERB": 0...7, "RSS": 0...3]
-        return blocks.map { b in
+        blocks.map { b in
             var seen = Set<String>(), out: [(Target, String)] = []
-            let lists: [[ParamSpec]]
-            switch b {
-            case "LEVEL": lists = [Levels.params]
-            case "EQ": lists = [EQ.params]
-            case "MOD": lists = typeCounts["MOD"]!.map { Modulation.params(type: $0) }
-            case "DELAY": lists = typeCounts["DELAY"]!.map { Delay.params(type: $0) }
-            case "REVERB": lists = typeCounts["REVERB"]!.map { Reverb.params(type: $0) }
-            default: lists = typeCounts["RSS"]!.map { RSS.params(type: $0) }
-            }
-            for s in lists.joined() where !s.readOnly && !seen.contains(s.name) {
+            for s in allTypeLists(b).joined() where !s.readOnly && !seen.contains(s.name) {
                 seen.insert(s.name); out.append((Target(block: b, name: s.name), s.label))
             }
             return (b, out.map { (target: $0.0, label: $0.1) })
@@ -99,6 +102,20 @@ public enum Automation {
     /// The setting a target controls in patch p, or nil if p's effect types don't have it.
     public static func spec(_ t: Target, in p: Patch) -> ParamSpec? {
         params(block: t.block, in: p).first { $0.name == t.name && !$0.readOnly }
+    }
+
+    /// A target's setting in the first effect type that has it: for showing values when no patch is shown yet
+    /// (a project just opened, before the unit is read).
+    public static func anySpec(_ t: Target) -> ParamSpec? {
+        allTypeLists(t.block).joined().first { $0.name == t.name && !$0.readOnly }
+    }
+
+    /// What a parameter shows values as: the setting in patch p, or with no patch shown, the setting in the first
+    /// effect type that has it (the fixed parameters don't depend on the patch).
+    public static func displaySpec(_ param: Param, slots: [Target?], in p: Patch?) -> ParamSpec? {
+        if let p { return spec(param, slots: slots, in: p) }
+        if let i = param.slot { return slots.indices.contains(i) ? slots[i].flatMap(anySpec) : nil }
+        return param == .bypass ? nil : spec(param, slots: slots, in: Patch(nibbles: Array(repeating: 0, count: Patch.nibbleCount)))
     }
 
     /// The setting a parameter controls in patch p (nil for BYPASS, an empty slot, or a setting p doesn't have).

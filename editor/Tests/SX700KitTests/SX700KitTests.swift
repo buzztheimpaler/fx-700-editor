@@ -611,3 +611,15 @@ private struct Golden: Decodable {
     #expect(Automation.assignable.map(\.block) == Automation.blocks)
     #expect(Automation.assignable.allSatisfy { !$0.targets.isEmpty })
 }
+
+/// With no patch shown (a project just opened, before a read), slots still show their setting's values.
+@Test func automationDisplayWithoutPatch() {
+    let slots: [Automation.Target?] = [Automation.Target(block: "DELAY", name: "Delay"),
+                                       Automation.Target(block: "DELAY", name: "Dly-L"), nil, nil, nil, nil, nil, nil]
+    #expect(Automation.displaySpec(.auto1, slots: slots, in: nil)?.label == "Delay Time")
+    #expect(Automation.displaySpec(.auto2, slots: slots, in: nil)?.label == "Delay Time L")
+    #expect(Automation.displaySpec(.auto3, slots: slots, in: nil) == nil)
+    #expect(Automation.displaySpec(.bypass, slots: slots, in: nil) == nil)
+    #expect(Automation.displaySpec(.reverbOn, slots: slots, in: nil) == Reverb.on)
+    #expect(Automation.displaySpec(.outL, slots: slots, in: nil) == Levels.params[0])
+}

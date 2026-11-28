@@ -572,7 +572,7 @@ public final class EditorModel: ObservableObject {
         // what each parameter controls first, so the value text Logic asks for with each new value is already right
         var specs: [Automation.Param: ParamSpec] = [:]
         for param in Automation.Param.allCases {
-            if let p = patch, let s = Automation.spec(param, slots: automationSlots, in: p) { specs[param] = s }
+            if let s = Automation.displaySpec(param, slots: automationSlots, in: patch) { specs[param] = s }
         }
         onAutomationSpecs?(specs)
         for param in Automation.Param.allCases {

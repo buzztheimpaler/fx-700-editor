@@ -78,7 +78,14 @@ swift run SX700Editor      # opens the app
      Logic kept old value text ("(not in this patch)") after a dump was opened or a slot assigned until the parameter
      was picked again. The plugin now tells Logic all values changed (`allParameterValues`) whenever what a parameter
      controls changes, and gives the new settings before the new values. Logic's lane labels redrawing only once its
-     main window is in front looks like Logic's own redraw.
+     main window is in front looks like Logic's own redraw. **Checked by Buzz:** changing what Auto 2 is assigned to redraws Logic's lane labels at once.
+   - **Rebuilt, auval passes (2026-11-28, Buzz's third check):** a project just reopened has no patch shown until the unit
+     is read (projects keep settings only), so every Auto lane said "(not in this patch)". With no patch shown, the
+     value text now uses the assigned setting as the first effect type that has it ("Delay Time L: 350 ms"); once a
+     patch is shown it follows that patch as before. 38 tests.
+   - **Rebuilt, auval passes (2026-11-28, Buzz's note):** below about 66% (760 x 560) Logic's plugin window cut the editor
+     off. Smaller windows now show the whole editor scaled down (checked in the app at 575 x 410); the Control rows'
+     "from" no longer wraps. App testing option `--window-height N` added.
 2. Then perhaps a patch librarian.
 
 **Logic automation (2026-11-28, owner's choices):** a fixed set (BYPASS, the five effects' on/off, Output Level L
