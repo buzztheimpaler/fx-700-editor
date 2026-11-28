@@ -260,7 +260,7 @@ private struct KnobInput: NSViewRepresentable {
     }
 }
 
-/// "SX-700  STUDIO EFFECTS EDITOR" sized so the line is exactly `width` wide (the LCD bezel): it's drawn once,
+/// "FX-700  STUDIO EFFECTS EDITOR" (the panel's own name, not the unit's trademark) sized so the line is exactly `width` wide (the LCD bezel): it's drawn once,
 /// hidden, at a size near the final one, measured, and then drawn at the size that fills the width.
 struct PanelTitle: View {
     let width: CGFloat
@@ -277,7 +277,7 @@ struct PanelTitle: View {
     private func line(_ size: CGFloat) -> some View {
         let small = size * Self.smallRatio
         return HStack(alignment: .capTop, spacing: size * 0.5) {
-            Text("SX-700").font(.system(size: size, weight: .black).width(.expanded))
+            Text("FX-700").font(.system(size: size, weight: .black).width(.expanded))
                 .alignmentGuide(.capTop) { $0[.firstTextBaseline] - Self.font(size, .black).capHeight }
             Text("STUDIO EFFECTS EDITOR").font(.system(size: small, weight: .heavy).width(.expanded))
                 .alignmentGuide(.capTop) { $0[.firstTextBaseline] - Self.font(small, .heavy).capHeight }
@@ -286,12 +286,13 @@ struct PanelTitle: View {
     }
 
     var body: some View {
-        // + 3: the final R has about 3 pt of built-in space after it, so its ink would stop short of the edge
-        let size = measured > 0 ? Self.probe * (width + 3) / measured : Self.probe
+        // + 4 and 2 pt to the left: the F starts about 2 pt inside its box and the final R ends about 2 pt inside
+        // its, so this puts the ink itself on the bezel's edges (measured on screen, 2026-11-27)
+        let size = measured > 0 ? Self.probe * (width + 4) / measured : Self.probe
         let f = Self.font(size, .black)
         // laid out exactly as tall as the capitals, so the gaps above and below are what the panel sets
         line(size)
-            .offset(y: -(f.ascender - f.capHeight))
+            .offset(x: -2, y: -(f.ascender - f.capHeight))
             .frame(height: f.capHeight, alignment: .top)
             .foregroundStyle(Panel.label)
             .opacity(measured > 0 ? 1 : 0)

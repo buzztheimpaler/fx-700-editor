@@ -684,7 +684,7 @@ public final class EditorModel: ObservableObject {
         if let sel = selectingRef, sel == knobRef, sel != shownRef {     // selected, its read on the way: steady
             return otherPatchScreen(sel, nameVisible: true, unknownName: "                ")
         }
-        guard let p = patch else { return .text(" SX-700  EDITOR", sendEnabled ? "      SEND" : "      READ") }
+        guard let p = patch else { return .text(" FX-700  EDITOR", sendEnabled ? "      SEND" : "      READ") }
         var bank: Character?, number: Int?
         switch shownRef {
         case .user(let n): bank = "U"; number = n
