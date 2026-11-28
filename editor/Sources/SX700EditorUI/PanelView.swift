@@ -463,10 +463,11 @@ struct FrontPanel: View {
                     model.page = "COMMON"
                 }
                 PanelButton(title: "LEVEL", glow: model.page == "LEVEL", help: "Output levels (green = shown)") { model.page = "LEVEL" }
-                PanelButton(title: "NAME", enabled: model.patch != nil && !model.editsLocked,
-                            help: "Rename the patch on the display (16 characters, Return renames). In SEND it goes to "
-                                  + "the unit's playing patch; WRITE stores it.") {
-                    model.beginNameEntry()
+                // lit while naming; pressed again it leaves naming without renaming
+                PanelButton(title: "NAME", glow: model.isNaming, enabled: model.patch != nil && !model.editsLocked,
+                            help: "Rename the patch on the display (16 characters, Return renames; NAME again leaves "
+                                  + "without renaming). In SEND it goes to the unit's playing patch; WRITE stores it.") {
+                    model.toggleNameEntry()
                 }
                 PanelButton(title: "EXIT", help: "Close the parameter page") { model.page = "" }
                 PanelButton(title: "WRITE", enabled: model.patch != nil && !model.storeBusy,

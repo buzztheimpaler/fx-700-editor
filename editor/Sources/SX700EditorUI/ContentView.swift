@@ -164,7 +164,6 @@ public struct ContentView: View {
         let c1 = p.algorithm == 18
         let editable = !c1 && !model.storeBusy && (!model.editsGoToUnit || model.sendEnabled)
         return page("COMMON") {
-            LabeledContent("Name", value: "\"\(p.nameLatin1.trimmingCharacters(in: .whitespaces))\"")
             HStack(spacing: 8) {
                 Text("Algorithm").frame(width: LabelColumn.width, alignment: .leading)
                 if editable {

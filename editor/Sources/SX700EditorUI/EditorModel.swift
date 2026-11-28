@@ -617,6 +617,14 @@ public final class EditorModel: ObservableObject {
         status = "Type the name (16 characters, ← → move the cursor), then Return to rename. Esc cancels."
     }
 
+    /// NAME on the panel: starts typing the name on the display, or, pressed again while naming, leaves naming
+    /// without renaming (Return or a knob push renames).
+    var isNaming: Bool { if case .name = lcdEntry { return true } else { return false } }
+    func toggleNameEntry() {
+        if case .name = lcdEntry { cancelLCDEntry(); status = "Left naming; the name wasn't changed." }
+        else { beginNameEntry() }
+    }
+
     func cancelLCDEntry() {
         guard lcdEntry != nil else { return }
         lcdEntry = nil
