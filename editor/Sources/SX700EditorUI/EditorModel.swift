@@ -145,7 +145,9 @@ public final class EditorModel: ObservableObject {
     var editsLocked: Bool { !sendEnabled && editsGoToUnit }
     @Published var deviceID = 1
     @Published var userSlot = 1
-    @Published private(set) var patch: Patch? { didSet { onStateChange?() } }   // keeps the plugin's saved state current
+    @Published private(set) var patch: Patch? {
+        didSet { onStateChange?(); pushAutomationValues() }   // keeps the plugin's saved state and Logic's values current
+    }
     @Published private(set) var source: PatchSource?
     @Published private(set) var status = "READ. Flip the rocker to read the patch now playing (SEND to edit it live). MIDI ports and dump files are under UTILITY."
     var log: [LogEntry] { logStore.entries }
@@ -316,6 +318,7 @@ public final class EditorModel: ObservableObject {
     private func received(_ m: [UInt8]) {
         if let on = Messages.bypassState(fromReply: m) {
             bypassOn = on
+            onAutomatable?(.bypass, on ? 1 : 0, false)
             if status.hasPrefix("BYPASS") { status = on ? "BYPASS is on (the unit passes the sound through)." : "BYPASS is off." }
             return
         }
@@ -509,7 +512,73 @@ public final class EditorModel: ObservableObject {
         patch = p
         if pending[spec.offset] == nil { pendingOrder.append(spec.offset) }
         pending[spec.offset] = v
+        if !automationApplying {          // a move made in the plugin: Logic may record it
+            for param in Automation.params(forOffset: spec.offset, slots: automationSlots, in: p) {
+                if let s = Automation.spec(param, slots: automationSlots, in: p) {
+                    onAutomatable?(param, Automation.au(fromRaw: v, param: param, spec: s), true)
+                }
+            }
+        }
     }
+
+    // MARK: Logic automation (owner's choices 2026-11-28: BYPASS, the five on/offs, Output L/R and Auto 1-8 assigned
+    // in the plugin; automation never changes the patch; moves made in the plugin can be recorded)
+
+    /// What Auto 1-8 control. Saved with the project.
+    @Published var automationSlots: [Automation.Target?] = Array(repeating: nil, count: 8) {
+        didSet { onStateChange?(); pushAutomationValues() }
+    }
+    /// The plugin listens: (parameter, Logic's value, true for a move made in the plugin, which Logic may record).
+    public var onAutomatable: ((Automation.Param, Float, Bool) -> Void)?
+    /// The plugin keeps the settings each parameter controls now, to show values in Logic.
+    public var onAutomationSpecs: (([Automation.Param: ParamSpec]) -> Void)?
+    private var automationApplying = false
+
+    func assignAutomation(slot: Int, to target: Automation.Target?) {
+        guard automationSlots.indices.contains(slot) else { return }
+        automationSlots[slot] = target
+    }
+
+    /// A parameter's value for Logic, from the patch shown (nil if it controls nothing now).
+    public func automationValue(_ param: Automation.Param) -> Float? {
+        if param == .bypass { return bypassOn ? 1 : 0 }
+        guard let p = patch, let s = Automation.spec(param, slots: automationSlots, in: p) else { return nil }
+        return Automation.au(fromRaw: p.word(s.offset), param: param, spec: s)
+    }
+
+    /// From Logic's automation: a live edit of the patch playing, only in SEND and never during a store. Settings the
+    /// current effect types don't have are ignored.
+    public func applyAutomation(_ param: Automation.Param, value: Float) {
+        guard editsGoToUnit, sendEnabled, !storeBusy else { return }
+        if param == .bypass {
+            let on = value >= 0.5
+            guard on != bypassOn else { return }
+            if transmit(Messages.bypass(on, deviceID: deviceID), purpose: "BYPASS \(on ? "on" : "off") (automation)") {
+                bypassOn = on
+            }
+            return
+        }
+        guard let p = patch, let s = Automation.spec(param, slots: automationSlots, in: p) else { return }
+        let raw = Automation.raw(fromAU: value, param: param, spec: s)
+        guard p.word(s.offset) != raw else { return }
+        automationApplying = true
+        set(s, raw)
+        automationApplying = false
+    }
+
+    /// Tells the plugin every parameter's value (not to be recorded) and what each controls now.
+    private func pushAutomationValues() {
+        guard onAutomatable != nil || onAutomationSpecs != nil else { return }
+        var specs: [Automation.Param: ParamSpec] = [:]
+        for param in Automation.Param.allCases {
+            if let v = automationValue(param) { onAutomatable?(param, v, false) }
+            if let p = patch, let s = Automation.spec(param, slots: automationSlots, in: p) { specs[param] = s }
+        }
+        onAutomationSpecs?(specs)
+    }
+
+    /// Ask for the values again (the plugin, once it's listening).
+    public func refreshAutomation() { pushAutomationValues() }
 
     /// Renames the patch. If the editor shows the patch playing (and SEND is on), the whole patch goes to the unit's
     /// playing area, then End Of Bulk and a Sound Change Request (TemporaryLoad, tested 2026-11-26). Per-character
@@ -866,13 +935,15 @@ public final class EditorModel: ObservableObject {
         var deviceID: Int
         var storeSlot: Int
         var patch: [UInt8]?
+        var automationSlots: [Automation.Target?]?        // Auto 1-8 (projects saved before 2026-11-28: none)
     }
 
     /// What the plugin saves: port names, device ID and store slot; with `includePatch` (a setting the user saves
     /// from the plugin window's settings menu) also the patch shown. The Logic project itself keeps no patch.
     public func projectState(includePatch: Bool = false) -> Data? {
         try? JSONEncoder().encode(ProjectState(inPort: inPort?.name, outPort: outPort?.name, deviceID: deviceID,
-                                               storeSlot: storeSlot, patch: includePatch ? patch?.nibbles : nil))
+                                               storeSlot: storeSlot, patch: includePatch ? patch?.nibbles : nil,
+                                               automationSlots: automationSlots))
     }
 
     /// Restores ports and settings. A patch (only in a setting the user saved and now loads) is offered, never sent;
@@ -883,6 +954,7 @@ public final class EditorModel: ObservableObject {
         if let n = st.outPort, let p = destinations.first(where: { $0.name == n }) { outPort = p }
         deviceID = st.deviceID
         storeSlot = st.storeSlot
+        if let a = st.automationSlots, a.count == 8 { automationSlots = a }
         if offerPatch, let b = st.patch, b.count == Patch.nibbleCount {
             projectPatch = Patch(nibbles: b)
             note("the loaded setting has a patch: \"\(Patch(nibbles: b).nameLatin1)\" (not sent)")
@@ -1085,6 +1157,7 @@ public final class EditorModel: ObservableObject {
             if !sendEnabled { status = "BYPASS needs SEND: flip the rocker to SEND first." }
             return
         }
+        onAutomatable?(.bypass, want ? 1 : 0, true)          // a press in the plugin: Logic may record it
         status = "BYPASS \(want ? "on" : "off"): checking the unit..."
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
             MainActor.assumeIsolated {

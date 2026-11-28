@@ -36,6 +36,7 @@ public final class EditorViewController: AUViewController, AUAudioUnitFactory {
             model = EditorModel(host: .plugin)
             model.onStateChange = { [weak au, weak model] in if let model { au?.cacheState(from: model) } }
             au.model = model
+            au.attach(model)                      // Logic automation
             if let d = au.restoredState { model.restoreProjectState(d, offerPatch: au.restoredOffersPatch); au.restoredState = nil }
             au.cacheState(from: model)
         }

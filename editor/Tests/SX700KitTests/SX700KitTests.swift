@@ -578,3 +578,36 @@ private struct Golden: Decodable {
     #expect(PatchOrder.ref(at: 256 * 3 + 5) == .user(6))               // fast drags wrap more than once
     for i in 0..<256 { #expect(PatchOrder.index(PatchOrder.ref(at: i)) == i) }
 }
+
+/// Logic automation: the fixed parameters, slot targets that follow the effect types, and value conversion.
+@Test func automationMapping() throws {
+    let d = try loadDump()
+    let u8 = try #require(d.patch(8))                     // LARGE HALL #1: Hall 2 reverb
+    #expect(Automation.Param.allCases.count == 16)
+    #expect(Set(Automation.Param.allCases.map(\.identifier)).count == 16)
+    #expect(Automation.spec(.eqOn, slots: [], in: u8) == EQ.on)
+    #expect(Automation.spec(.outL, slots: [], in: u8)?.name == "OUT_L")
+    #expect(Automation.spec(.bypass, slots: [], in: u8) == nil)
+    // a slot on Reverb Time finds it in a reverb that has it, and an empty slot controls nothing
+    let revTime = try #require(Automation.assignable.first { $0.block == "REVERB" }?.targets.first)
+    var slots: [Automation.Target?] = Array(repeating: nil, count: 8)
+    slots[0] = revTime.target
+    let s = try #require(Automation.spec(.auto1, slots: slots, in: u8))
+    #expect(s.name == revTime.target.name)
+    #expect(Automation.spec(.auto2, slots: slots, in: u8) == nil)
+    // slot values: 0...1 across the setting's range, round trip exact for every raw value
+    for raw in s.range {
+        let v = Automation.au(fromRaw: raw, param: .auto1, spec: s)
+        #expect((0...1).contains(v))
+        #expect(Automation.raw(fromAU: v, param: .auto1, spec: s) == raw)
+    }
+    // fixed parameters use raw values, clamped
+    #expect(Automation.raw(fromAU: 250, param: .outL, spec: Levels.params[0]) == 199)
+    #expect(Automation.raw(fromAU: 1, param: .eqOn, spec: EQ.on) == 1)
+    // a move of Output Level L is recorded on Output Level L, and on a slot assigned to the same setting
+    slots[1] = Automation.Target(block: "LEVEL", name: "OUT_L")
+    #expect(Automation.params(forOffset: Levels.params[0].offset, slots: slots, in: u8) == [.outL, .auto2])
+    // every assignable target exists in at least one patch's current types, or at least for some type
+    #expect(Automation.assignable.map(\.block) == Automation.blocks)
+    #expect(Automation.assignable.allSatisfy { !$0.targets.isEmpty })
+}

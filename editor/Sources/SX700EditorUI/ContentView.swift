@@ -53,6 +53,25 @@ public struct ContentView: View {
                     Text(model.sendEnabled ? "SEND: live edits, select and store go to the unit." : "READ: only read requests go out (they change nothing on the unit).")
                         .font(.caption).foregroundStyle(model.sendEnabled ? .orange : .secondary)
                 }
+                Section("Logic automation: Auto 1-8") {
+                    ForEach(0..<8, id: \.self) { i in
+                        Picker("Auto \(i + 1)", selection: Binding(get: { model.automationSlots[i] },
+                                                                  set: { model.assignAutomation(slot: i, to: $0) })) {
+                            Text("Not assigned").tag(Automation.Target?.none)
+                            ForEach(Automation.assignable, id: \.block) { group in
+                                Section(Automation.blockTitle(group.block)) {
+                                    ForEach(group.targets, id: \.target) { t in
+                                        Text(t.label).tag(Automation.Target?.some(t.target))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Text("Always automatable in Logic too: BYPASS, the five effects' on/off, Output Level L and R. "
+                         + "Automation reaches the unit only in SEND; a slot whose setting the patch's effect types "
+                         + "don't have does nothing. You can also right-click a setting to assign it.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Section("Read a stored patch") {
                     HStack {
                         PatchNumberField(number: $model.userSlot)
@@ -303,6 +322,26 @@ struct ParamRow: View {
             row(raw)
             ForEach(allNotes, id: \.self) { LeftNote(text: $0) }
         }
+        .contextMenu { automationMenu }
+    }
+
+    /// Right-click: automate this setting in Logic as one of Auto 1-8.
+    @ViewBuilder private var automationMenu: some View {
+        if !spec.readOnly, let p = model.patch,
+           let block = Automation.blocks.first(where: { b in Automation.params(block: b, in: p).contains { $0.offset == spec.offset } }) {
+            let target = Automation.Target(block: block, name: spec.name)
+            ForEach(0..<8, id: \.self) { i in
+                let current = model.automationSlots[i]
+                Button((current == target ? "✓ " : "") + "Automate as Auto \(i + 1)"
+                       + (current != nil && current != target ? "  (replaces \(Self.label(current!)))" : "")) {
+                    model.assignAutomation(slot: i, to: current == target ? nil : target)
+                }
+            }
+        }
+    }
+
+    private static func label(_ t: Automation.Target) -> String {
+        Automation.assignable.first { $0.block == t.block }?.targets.first { $0.target == t }?.label ?? t.name
     }
 
     private func row(_ raw: Int) -> some View {

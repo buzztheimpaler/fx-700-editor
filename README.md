@@ -61,8 +61,25 @@ swift run SX700Editor      # opens the app
 ## Where we left off (2026-11-27)
 
 **Start of next session, in order:**
-1. Logic automation (agreed next feature; design questions put to the owner on 2026-11-28), then perhaps a patch
-   librarian.
+1. **Try Logic automation in Logic** (built and registered 2026-11-28, auval passes with 16 parameters; nothing
+   tried in Logic yet). Open the plugin window once per session (the editor is created with the window, so
+   automation does nothing until it has been opened). Check, in SEND:
+   - the plugin's automation list in Logic: BYPASS, EQ / Modulation / Delay / Reverb / RSS On, Output Level L / R,
+     Auto 1-8;
+   - assign Auto 1 (UTILITY > "Logic automation: Auto 1-8", or right-click a setting), draw automation for it and
+     for an on/off, play: the unit should follow; in READ nothing is sent;
+   - Latch or Touch: move a control in the plugin while playing; Logic should record it;
+   - values shown in Logic (e.g. "Reverb Time: 3.00 s"; "(not in this patch)" when the effect type lacks it).
+2. Then perhaps a patch librarian.
+
+**Logic automation (2026-11-28, owner's choices):** a fixed set (BYPASS, the five effects' on/off, Output Level L
+and R) plus eight slots Auto 1-8 assigned in the plugin to any setting by block and name, so they follow the effect
+types (a slot whose setting the patch lacks does nothing). Automation never changes the patch and reaches the unit
+only in SEND, as live edits through the usual 20 ms queue (BYPASS as its tested DT1). Moves made in the plugin go to
+Logic as touch / value / release, so Touch, Latch and Write record them. Slot assignments are saved with the project.
+Code: `SX700Kit/Automation.swift` (mapping, tested), `EditorModel` ("Logic automation" section),
+`Plugin/EditorExtension/EditorAU.swift` (parameter tree; automation events read in the render block into a
+lock-free buffer, applied on the main thread every 20 ms). 37 tests.
 
 **2026-11-28:** the owner checked the previous build in Logic (no lag on COMMON, far patches' names jump the
 background queue, green footer: all good). The knob and the LCD-number drag now cycle endlessly through all 256
