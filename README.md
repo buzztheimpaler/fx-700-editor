@@ -83,11 +83,11 @@ automate the unit.
 You need Xcode (for the Audio Unit) and its command-line tools.
 
 ```bash
-git clone https://github.com/OWNER/REPO.git
+git clone https://github.com/buzztheimpaler/fx-700-editor.git
 ```
 
 ```bash
-cd REPO/editor && swift build && swift test
+cd fx-700-editor/editor && swift build && swift test
 ```
 
 ```bash
