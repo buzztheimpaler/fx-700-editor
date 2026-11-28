@@ -86,6 +86,9 @@ swift run SX700Editor      # opens the app
    - **Rebuilt, auval passes (2026-11-28, Buzz's note):** below about 66% (760 x 560) Logic's plugin window cut the editor
      off. Smaller windows now show the whole editor scaled down (checked in the app at 575 x 410); the Control rows'
      "from" no longer wraps. App testing option `--window-height N` added.
+   - **Rebuilt, auval passes (2026-11-28, Buzz's note):** before anything is shown (the display says FX-700 Editor),
+     clicking or dragging the display, the knob and USER / PRESET no longer choose a patch; the footer says to press
+     READ on the rocker or open a dump file first.
 2. Then perhaps a patch librarian.
 
 **Logic automation (2026-11-28, owner's choices):** a fixed set (BYPASS, the five effects' on/off, Output Level L

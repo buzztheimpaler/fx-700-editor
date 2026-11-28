@@ -176,7 +176,7 @@ public final class EditorModel: ObservableObject {
     public let logStore = LogStore()
     var selectIsPreset: Bool {
         get { panel.selectIsPreset }
-        set { panel.selectIsPreset = newValue; knobMoved() }
+        set { guard patchShownOrExplain() else { return }; panel.selectIsPreset = newValue; knobMoved() }
     }
     var selectNumber: Int {
         get { panel.selectNumber }
@@ -706,7 +706,16 @@ public final class EditorModel: ObservableObject {
         set { panel.lcdEntry = newValue; updateBlink() }
     }
 
+    /// Before anything is shown (the display says FX-700 Editor), no patch can be chosen: the unit has to be read
+    /// (READ on the rocker) or a dump file opened first.
+    private func patchShownOrExplain() -> Bool {
+        if patch != nil { return true }
+        status = "Nothing is shown yet: press READ on the rocker to read the unit, or open a dump file in UTILITY."
+        return false
+    }
+
     func beginNumberEntry() {
+        guard patchShownOrExplain() else { return }
         lcdEntry = .number(digits: String(format: "%03d", selectNumber), preset: selectIsPreset, fresh: true)
         status = "Type the patch number (U or P picks the bank), then Return. Esc cancels."
     }
@@ -1061,6 +1070,7 @@ public final class EditorModel: ObservableObject {
     // Dragging the display's number up or down (like turning the knob); letting go selects, like pushing it.
     private var dragBase: Int?
     func dragNumber(by up: CGFloat) {
+        guard patchShownOrExplain() else { return }
         if lcdEntry != nil { lcdEntry = nil }
         if dragBase == nil { dragBase = knobIndex }
         setKnobIndex(dragBase! + Int((up / 6).rounded(.towardZero)))     // one patch per 6 points, endless
@@ -1070,7 +1080,7 @@ public final class EditorModel: ObservableObject {
     var knobIndex: Int { PatchOrder.index(knobRef) }
     /// Turning the knob (or dragging the LCD number): endless, U128 runs on into P001 and P128 back into U001, and
     /// the reverse; USER / PRESET follows the bank.
-    func stepKnob(by steps: Int) { setKnobIndex(knobIndex + steps) }
+    func stepKnob(by steps: Int) { if patchShownOrExplain() { setKnobIndex(knobIndex + steps) } }
     private func setKnobIndex(_ i: Int) {
         let preset: Bool, n: Int
         switch PatchOrder.ref(at: i) { case .user(let u): (preset, n) = (false, u); case .preset(let p): (preset, n) = (true, p) }
@@ -1141,6 +1151,7 @@ public final class EditorModel: ObservableObject {
     func knobPush() {
         // pushing the knob while typing on the display is the same as Return (selects the number / renames)
         if lcdEntry != nil { _ = lcdKey(.enter); return }
+        guard patchShownOrExplain() else { return }
         let ref: Writes.PatchRef = selectIsPreset ? .preset(selectNumber) : .user(selectNumber)
         if editsGoToUnit, shownRef == ref {
             status = "Reloading \(selectLabel) from the unit..."
@@ -1173,6 +1184,7 @@ public final class EditorModel: ObservableObject {
     func selectOnUnit() {
         // SELECT while typing a number on the display: the same as Return
         if case .number = lcdEntry { _ = lcdKey(.enter); return }
+        guard patchShownOrExplain() else { return }
         pendingSelectRef = nil
         let ref: Writes.PatchRef = selectIsPreset ? .preset(selectNumber) : .user(selectNumber)
         // a dump file is shown: the knob, a typed number and a drag browse the file (the rocker's READ goes back to
