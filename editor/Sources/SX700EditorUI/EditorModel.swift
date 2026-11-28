@@ -569,12 +569,15 @@ public final class EditorModel: ObservableObject {
     /// Tells the plugin every parameter's value (not to be recorded) and what each controls now.
     private func pushAutomationValues() {
         guard onAutomatable != nil || onAutomationSpecs != nil else { return }
+        // what each parameter controls first, so the value text Logic asks for with each new value is already right
         var specs: [Automation.Param: ParamSpec] = [:]
         for param in Automation.Param.allCases {
-            if let v = automationValue(param) { onAutomatable?(param, v, false) }
             if let p = patch, let s = Automation.spec(param, slots: automationSlots, in: p) { specs[param] = s }
         }
         onAutomationSpecs?(specs)
+        for param in Automation.Param.allCases {
+            if let v = automationValue(param) { onAutomatable?(param, v, false) }
+        }
     }
 
     /// Ask for the values again (the plugin, once it's listening).

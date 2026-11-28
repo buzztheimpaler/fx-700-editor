@@ -74,6 +74,11 @@ swift run SX700Editor      # opens the app
      shown has first and mark the rest "(not in this patch)" (Delay Time exists only in the Single delay type; U001
      uses the L/R delay); with a dump file shown, the knob push, a typed number and a drag show that User patch from
      the file instead of trying to select it on the unit (READ on the rocker goes back to the unit).
+   - **Rebuilt, auval passes (2026-11-28, Buzz's second offline check: recording works, the patch switch updates Logic):**
+     Logic kept old value text ("(not in this patch)") after a dump was opened or a slot assigned until the parameter
+     was picked again. The plugin now tells Logic all values changed (`allParameterValues`) whenever what a parameter
+     controls changes, and gives the new settings before the new values. Logic's lane labels redrawing only once its
+     main window is in front looks like Logic's own redraw.
 2. Then perhaps a patch librarian.
 
 **Logic automation (2026-11-28, owner's choices):** a fixed set (BYPASS, the five effects' on/off, Output Level L

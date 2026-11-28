@@ -100,7 +100,13 @@ public final class EditorAU: AUAudioUnit {
         m.onAutomatable = { [weak self] p, v, gesture in self?.publish(p, v, gesture: gesture) }
         m.onAutomationSpecs = { [weak self] s in
             guard let self else { return }
-            self.specLock.lock(); self.specs = s; self.specLock.unlock()
+            self.specLock.lock(); let changed = self.specs != s; self.specs = s; self.specLock.unlock()
+            // Logic keeps the value text it last showed (a slot newly assigned, a patch with other effect types, a
+            // dump opened with the same values): tell it every parameter changed, so it asks again
+            if changed {
+                self.willChangeValue(forKey: "allParameterValues")
+                self.didChangeValue(forKey: "allParameterValues")
+            }
         }
         m.refreshAutomation()
         for i in 0..<16 { dirty[i] = 0 }        // values restored with the project don't count as automation
