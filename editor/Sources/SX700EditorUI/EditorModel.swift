@@ -1172,6 +1172,16 @@ public final class EditorModel: ObservableObject {
         if case .number = lcdEntry { _ = lcdKey(.enter); return }
         pendingSelectRef = nil
         let ref: Writes.PatchRef = selectIsPreset ? .preset(selectNumber) : .user(selectNumber)
+        // a dump file is shown: the knob, a typed number and a drag browse the file (the rocker's READ goes back to
+        // the unit); nothing is sent
+        if case .dumpFile = source, dump != nil {
+            if case .user(let n) = ref, dump?.patch(n) != nil {
+                dumpPatchNumber = n                              // shows it (didSet)
+            } else {
+                status = "\(selectLabel) isn't in \(dumpName ?? "the file"). Press READ on the rocker to go back to the unit."
+            }
+            return
+        }
         guard let msg = try? Writes.selectPatch(ref, deviceID: deviceID) else { return }
         guard transmitWrite(msg, purpose: "select \(selectLabel)") else { return }
         selectingRef = ref          // the display stops blinking: the patch is chosen, its read is on the way

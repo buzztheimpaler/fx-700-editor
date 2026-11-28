@@ -58,10 +58,17 @@ public struct ContentView: View {
                         Picker("Auto \(i + 1)", selection: Binding(get: { model.automationSlots[i] },
                                                                   set: { model.assignAutomation(slot: i, to: $0) })) {
                             Text("Not assigned").tag(Automation.Target?.none)
+                            // each block: the settings the patch shown has first, then the rest, marked
                             ForEach(Automation.assignable, id: \.block) { group in
+                                let has = model.patch.map { p in Set(Automation.params(block: group.block, in: p).map(\.name)) }
+                                let inPatch = group.targets.filter { has?.contains($0.target.name) ?? true }
+                                let others = group.targets.filter { !(has?.contains($0.target.name) ?? true) }
                                 Section(Automation.blockTitle(group.block)) {
-                                    ForEach(group.targets, id: \.target) { t in
+                                    ForEach(inPatch, id: \.target) { t in
                                         Text(t.label).tag(Automation.Target?.some(t.target))
+                                    }
+                                    ForEach(others, id: \.target) { t in
+                                        Text(t.label + "  (not in this patch)").tag(Automation.Target?.some(t.target))
                                     }
                                 }
                             }

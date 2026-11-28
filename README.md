@@ -70,6 +70,10 @@ swift run SX700Editor      # opens the app
      for an on/off, play: the unit should follow; in READ nothing is sent;
    - Latch or Touch: move a control in the plugin while playing; Logic should record it;
    - values shown in Logic (e.g. "Reverb Time: 3.00 s"; "(not in this patch)" when the effect type lacks it).
+   - **Rebuilt, auval passes (2026-11-28, from Buzz's offline check):** the Auto 1-8 menus list the settings the patch
+     shown has first and mark the rest "(not in this patch)" (Delay Time exists only in the Single delay type; U001
+     uses the L/R delay); with a dump file shown, the knob push, a typed number and a drag show that User patch from
+     the file instead of trying to select it on the unit (READ on the rocker goes back to the unit).
 2. Then perhaps a patch librarian.
 
 **Logic automation (2026-11-28, owner's choices):** a fixed set (BYPASS, the five effects' on/off, Output Level L
