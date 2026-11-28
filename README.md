@@ -61,7 +61,13 @@ swift run SX700Editor      # opens the app
 ## Where we left off (2026-11-27)
 
 **Start of next session, in order:**
-1. Logic automation (agreed next feature), then perhaps a patch librarian.
+1. If not yet done: rebuild the plugin on the owner's go-ahead and check in Logic that names show at once while
+   browsing (Presets always; User patches after the background read, about 75 s after the first READ).
+2. Logic automation (agreed next feature), then perhaps a patch librarian.
+
+**Patch names (2026-11-27, code done, 34 tests):** all 128 Presets read once (identical to the factory User
+patches) and built in; the plugin reads every User patch's name in the background after its first successful read
+(quietly, never while another read or a store is under way, stopping after three unanswered reads).
 
 **2026-11-27, second batch (done, 33 tests, plugin rebuilt, auval). Checked in Logic by the owner:** BYPASS in
 SEND, typing a patch number or a name on the LCD, the knob push selecting what was typed, dragging the LCD number,

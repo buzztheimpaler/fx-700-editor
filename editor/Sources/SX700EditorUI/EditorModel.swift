@@ -40,6 +40,8 @@ struct PendingStore: Identifiable {
 /// container and offers an export into the project's backups/ folder.
 public struct EditorHost {
     public let isPlugin: Bool
+    /// The standalone app opened on a dump file (how screenshots are taken): no background reads from the unit.
+    var isScreenshotRun: Bool { !isPlugin && CommandLine.arguments.contains("--dump") }
     public let backupDir: URL
     public let sentLogURL: URL
     /// Journal of the store in progress: survives the window closing or Logic quitting mid-store.
@@ -250,22 +252,24 @@ public final class EditorModel: ObservableObject {
 
     // MARK: Reading
 
-    func read(_ target: ReadTarget, then completion: ((Patch) -> Void)? = nil) {
+    /// `quiet`: a background read (patch names) that leaves the status line alone, even if the unit doesn't answer.
+    func read(_ target: ReadTarget, quiet: Bool = false, then completion: ((Patch) -> Void)? = nil) {
         let msg: [UInt8]
         do { msg = try Messages.readPatch(target, deviceID: deviceID) } catch { note("\(error)"); return }
         guard transmit(msg, purpose: "read \(target)") else { return }
         assembler = PatchAssembler(base: target.address)
         readTarget = target
         readCompletion = completion
-        status = "Reading \(target)..."
+        if !quiet { status = "Reading \(target)..." }
         readTimeout?.cancel()
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, let a = self.assembler else { return }
-                self.status = a.received == 0
+                let problem = a.received == 0
                     ? "The SX-700 didn't answer. Check it's on and on its normal screen, the MIDI cables both ways, and Device ID 1."
                     : "Only part of the reply arrived within 3 s (\(a.received) of \(Messages.patchSize) bytes). Try again."
-                self.note(self.status)
+                if quiet { self.nameSweepFailures += 1 } else { self.status = problem }
+                self.note((quiet ? "(name read) " : "") + problem)
                 self.assembler = nil
                 self.selectingRef = nil
                 if self.readCompletion != nil {
@@ -312,6 +316,7 @@ public final class EditorModel: ObservableObject {
             }
             patch = p
             source = .unit(target)
+            startNameSweep()            // the unit answers: read every User patch's name in the background, once
             if target == .temporary, let ref = pendingSelectRef {      // just selected: unedited, so remember its name
                 browseNames[Self.key(ref)] = (p.algorithm, Self.nameBytes(p))
             }
@@ -879,6 +884,9 @@ public final class EditorModel: ObservableObject {
         if case .user(let n) = ref, case .dumpFile = source, let p = dump?.patch(n) {
             return (p.algorithm, Self.nameBytes(p))
         }
+        if case .preset(let n) = ref, (1...128).contains(n) {          // Presets never change: read once, built in
+            return (PresetNames.algorithms[n - 1], PresetNames.names[n - 1])
+        }
         return browseNames[Self.key(ref)]
     }
 
@@ -891,6 +899,39 @@ public final class EditorModel: ObservableObject {
         switch ref { case .user(let n): number = n; case .preset(let n): bank = "P"; number = n }
         return .patchScreen(bank: bank, number: number, algorithm: algo,
                             nameBytes: nameVisible ? name : Array(repeating: 0x20, count: 16))
+    }
+
+    // Every User patch's name, read once in the background after the first successful read from the unit (a
+    // whole-patch RQ1 each, about 0.6 s, so about 75 s for all 128). It only asks when nothing else is being read
+    // or stored, and stops after three unanswered reads (it starts again with the next successful read).
+    private var nameSweepTimer: Timer?
+    private var nameSweepDone = false
+    private var nameSweepFailures = 0
+    private func startNameSweep() {
+        nameSweepFailures = 0
+        guard !nameSweepDone, nameSweepTimer == nil, !host.isScreenshotRun else { return }
+        let t = Timer(timeInterval: 0.7, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.nameSweepTick() } }
+        RunLoop.main.add(t, forMode: .common)
+        nameSweepTimer = t
+    }
+    private func nameSweepTick() {
+        guard let n = (1...128).first(where: { browseNames[Self.key(.user($0))] == nil }) else {
+            nameSweepTimer?.invalidate(); nameSweepTimer = nil; nameSweepDone = true
+            note("all 128 User patch names read")
+            return
+        }
+        if nameSweepFailures >= 3 {
+            nameSweepTimer?.invalidate(); nameSweepTimer = nil
+            note("name reads stopped: the unit didn't answer (they start again after the next successful read)")
+            return
+        }
+        guard assembler == nil, !storeBusy, outPort != nil else { return }      // busy: try at the next tick
+        read(.user(n), quiet: true) { [weak self] p in
+            guard let self else { return }
+            self.nameSweepFailures = 0
+            self.browseNames[Self.key(.user(n))] = (p.algorithm, Self.nameBytes(p))
+            self.objectWillChange.send()
+        }
     }
 
     // Dragging the display's number up or down (like turning the knob); letting go selects, like pushing it.

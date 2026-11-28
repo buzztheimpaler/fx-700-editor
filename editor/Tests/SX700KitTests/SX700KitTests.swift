@@ -535,3 +535,17 @@ private struct Golden: Decodable {
     #expect(Messages.bypassState(fromReply: on) == true)
     #expect(Messages.bypassState(fromReply: Messages.bypass(true)) == nil)
 }
+
+/// The built-in Preset names (read from the unit 2026-11-27): 128 names of 16 bytes, and, as found then, the same as
+/// the factory User patches in the factory-reset backup (names and algorithms).
+@Test func presetNamesMatchTheFactoryUsers() throws {
+    #expect(PresetNames.names.count == 128 && PresetNames.algorithms.count == 128)
+    #expect(PresetNames.names.allSatisfy { $0.count == 16 })
+    #expect(String(decoding: PresetNames.names[0], as: UTF8.self) == " WIDE REVERB    ")
+    let d = try loadDump()
+    for n in 1...128 {
+        let p = try #require(d.patch(n))
+        #expect(p.nameBytes == PresetNames.names[n - 1], "P\(n) name")
+        #expect(p.algorithm == PresetNames.algorithms[n - 1], "P\(n) algorithm")
+    }
+}

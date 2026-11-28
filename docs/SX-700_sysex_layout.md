@@ -86,6 +86,9 @@ Everything we had proven from the dumps and the display matches the booklet:
   at `10 04 00`-`10 08 00` in 0.52 s, byte for byte the same as U1 in the factory-reset backup (" WIDE REVERB").
   **A shorter read isn't shorter:** asking for 0x20 bytes (the name) at `00 04 00` or `10 04 00` still returned the
   whole patch (five messages, 0.52 s), so reading names costs as much as reading whole patches (`tools/name_read_test.py`).
+  **All 128 read (2026-11-27, `tools/read_presets.py`, 74 s):** every Preset is byte for byte the same as the
+  same-numbered User patch in the factory-reset backup. Saved as `backups/SX-700_presets_20261127-173711.syx`;
+  their names and algorithms are built into the editor (`PresetNames.swift`).
 - **Gain scale below −12 dB:** see "Corrections" below.
 
 ### Corrections to this document
