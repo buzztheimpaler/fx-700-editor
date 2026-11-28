@@ -137,6 +137,14 @@ struct PanelButton: View {
 struct SendRocker: View {
     @Binding var on: Bool
     var enabled = true
+    /// Pressing the side that's already down reads the patch now playing again.
+    var onReadAgain: () -> Void = {}
+
+    /// A press on one side, like the unit's rocker: the other side switches over; the same side reads again.
+    private func press(sendSide: Bool) {
+        guard enabled else { return }
+        if sendSide == on { onReadAgain() } else { on = sendSide }
+    }
 
     /// From the top of the light to the bottom of READ's letters (measured on screen, 2026-11-27).
     static let inkHeight: CGFloat = 112.5
@@ -151,42 +159,45 @@ struct SendRocker: View {
                 .shadow(color: on ? Panel.ledRed : .clear, radius: 4)
             Text("SEND").font(Panel.labelFont).frame(height: Panel.labelLine)
                 .foregroundStyle(on ? Panel.label : Panel.label.opacity(0.55))
-            Button { on.toggle() } label: {
-                ZStack {
-                    // housing
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(Panel.bezel)
-                        // same edge and shadow as the panel's buttons (READ, UTILITY ...)
-                        .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.black.opacity(0.85), lineWidth: 1))
-                        .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
-                    // one concave piece: the pushed-in end sinks to the bezel's colour, the other end rises into the
-                    // light, with the knob's left-to-right shading across it
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(LinearGradient(colors: [Panel.bezel, Color(white: 0.20), Color(white: 0.34)],
-                                             startPoint: on ? .top : .bottom, endPoint: on ? .bottom : .top))
-                        .overlay(RoundedRectangle(cornerRadius: 2).fill(LinearGradient(
-                            colors: [Color.white.opacity(0.10), Color.clear, Color.black.opacity(0.35)],
-                            startPoint: .leading, endPoint: .trailing)))
-                        // its own part, separate from the bezel: the same edge and shadow as READ and UTILITY
-                        .overlay(RoundedRectangle(cornerRadius: 2).stroke(Color.black.opacity(0.85), lineWidth: 1))
-                        .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
-                    .frame(width: 30, height: Self.housingHeight - 12)
-                    .clipShape(RoundedRectangle(cornerRadius: 2))
-
-                }
-                .frame(width: 40, height: Self.housingHeight)
                 .contentShape(Rectangle())
+                .onTapGesture { press(sendSide: true) }
+            ZStack {
+                // housing
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Panel.bezel)
+                    // same edge and shadow as the panel's buttons (READ, UTILITY ...)
+                    .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.black.opacity(0.85), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
+                // one concave piece: the pushed-in end sinks to the bezel's colour, the other end rises into the
+                // light, with the knob's left-to-right shading across it
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(LinearGradient(colors: [Panel.bezel, Color(white: 0.20), Color(white: 0.34)],
+                                         startPoint: on ? .top : .bottom, endPoint: on ? .bottom : .top))
+                    .overlay(RoundedRectangle(cornerRadius: 2).fill(LinearGradient(
+                        colors: [Color.white.opacity(0.10), Color.clear, Color.black.opacity(0.35)],
+                        startPoint: .leading, endPoint: .trailing)))
+                    // its own part, separate from the bezel: the same edge and shadow as READ and UTILITY
+                    .overlay(RoundedRectangle(cornerRadius: 2).stroke(Color.black.opacity(0.85), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
+                .frame(width: 30, height: Self.housingHeight - 12)
+                .clipShape(RoundedRectangle(cornerRadius: 2))
             }
-            .buttonStyle(.plain)
-            .disabled(!enabled)
+            .frame(width: 40, height: Self.housingHeight)
+            .contentShape(Rectangle())
+            // the top half is SEND, the bottom half READ
+            .gesture(SpatialTapGesture().onEnded { v in press(sendSide: v.location.y < Self.housingHeight / 2) })
+            .opacity(enabled ? 1 : 0.7)
             Text("READ").font(Panel.labelFont).frame(height: Panel.labelLine)
                 .lineLimit(1).fixedSize()
                 .foregroundStyle(on ? Panel.label.opacity(0.55) : Panel.label)
+                .contentShape(Rectangle())
+                .onTapGesture { press(sendSide: false) }
         }
         .frame(width: 40)      // as wide as the housing, so the panel's right margin is measured from the switch itself
-        .help(on ? "SEND: changes go to the SX-700 as you make them. Flip to READ (reads the patch now playing)."
-                 : "READ: the editor only reads from the SX-700. Flip to SEND (reads the patch, then edits go live). "
-                   + "Every flip reads the patch now playing; reading changes nothing on the unit.")
+        .help(on ? "SEND: changes go to the SX-700 as you make them. Press READ to switch (reads the patch now playing); "
+                   + "press SEND again to read it again."
+                 : "READ: the editor only reads from the SX-700. Press SEND to switch (reads the patch, then edits go "
+                   + "live); press READ again to read the patch now playing again. Reading changes nothing on the unit.")
     }
 }
 
@@ -416,7 +427,7 @@ struct FrontPanel: View {
                 if !model.host.isPlugin && CommandLine.arguments.contains("--preview-send") {
                     SendRocker(on: .constant(true)).allowsHitTesting(false)   // drawn normally, can't be clicked
                 } else {
-                    SendRocker(on: $model.sendEnabled, enabled: !model.storeBusy)
+                    SendRocker(on: $model.sendEnabled, enabled: !model.storeBusy, onReadAgain: { model.readAgain() })
                 }
             }
             // the light, SEND, the switch and READ, centred top to bottom on the blue panel (which runs 16 above

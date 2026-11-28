@@ -620,6 +620,13 @@ public final class EditorModel: ObservableObject {
     /// NAME on the panel: starts typing the name on the display, or, pressed again while naming, leaves naming
     /// without renaming (Return or a knob push renames).
     var isNaming: Bool { if case .name = lcdEntry { return true } else { return false } }
+    /// The rocker's side that's already down, pressed again: read the patch now playing again (changes nothing).
+    func readAgain() {
+        guard !storeBusy else { return }
+        status = "Reading the patch now playing again..."
+        read(.temporary)
+    }
+
     func toggleNameEntry() {
         if case .name = lcdEntry { cancelLCDEntry(); status = "Left naming; the name wasn't changed." }
         else { beginNameEntry() }
