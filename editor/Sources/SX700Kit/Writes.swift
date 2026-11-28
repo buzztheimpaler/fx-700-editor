@@ -103,3 +103,16 @@ public enum TemporaryLoad {
         return Int(m[6]) * 128 + length <= Messages.patchSize
     }
 }
+
+/// The order the knob steps through every patch, endlessly: U001...U128, P001...P128, then U001 again.
+public enum PatchOrder {
+    /// U001-U128 = 0-127, P001-P128 = 128-255.
+    public static func index(_ ref: Writes.PatchRef) -> Int {
+        switch ref { case .user(let n): return n - 1; case .preset(let n): return 127 + n }
+    }
+    /// The patch at any index, wrapping in both directions (256 = U001, -1 = P128).
+    public static func ref(at i: Int) -> Writes.PatchRef {
+        let j = ((i % 256) + 256) % 256
+        return j < 128 ? .user(j + 1) : .preset(j - 127)
+    }
+}

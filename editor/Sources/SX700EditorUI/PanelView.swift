@@ -204,13 +204,15 @@ struct SendRocker: View {
 /// The NUMBER / VALUE knob (smooth, like the unit's): drag (up or right) or scroll to step the patch number; push (click without turning) to
 /// select it on the unit, as on the SX-700. Turning never sends anything.
 struct PanelKnob: View {
-    @Binding var value: Int
-    var range: ClosedRange<Int> = 1...128
+    /// Where the knob is among all 256 patches (U001-U128 = 0-127, P001-P128 = 128-255). The knob turns endlessly,
+    /// like the unit's: the dot moves one notch (11.25 degrees, 32 per turn) per patch, so 256 patches are 8 full turns
+    /// and it never jumps when U128 runs on into P001 or P128 back into U001.
+    let position: Int
+    let onStep: (Int) -> Void
     let onPush: () -> Void
 
     var body: some View {
-        let t = Double(value - range.lowerBound) / Double(range.upperBound - range.lowerBound)
-        let angle = Angle.degrees(-135 + 270 * t)
+        let angle = Angle.degrees(Double(position) * 360 / 32)
         ZStack {
             Circle().fill(Color.black.opacity(0.55)).frame(width: 48, height: 48).offset(y: 2).blur(radius: 2)
             // the knob itself, filling the whole space: one smooth cap with a soft top-left highlight, no ring
@@ -222,9 +224,7 @@ struct PanelKnob: View {
                 .shadow(color: Panel.ledRed.opacity(0.6), radius: 2)
         }
         .frame(width: 50, height: 50)
-        .overlay(KnobInput(onStep: { step in
-            value = min(max(value + step, range.lowerBound), range.upperBound)
-        }, onPush: onPush))
+        .overlay(KnobInput(onStep: onStep, onPush: onPush))
         .help("Turn (drag up/right or scroll) to choose the patch number. Push (click) to select it on the unit.")
     }
 }
@@ -518,7 +518,7 @@ struct FrontPanel: View {
                     .padding(.top, -3.5)
                 Spacer(minLength: 0)
                 VStack(spacing: 2) {
-                    PanelKnob(value: $model.selectNumber) { model.knobPush() }
+                    PanelKnob(position: model.knobIndex, onStep: { model.stepKnob(by: $0) }) { model.knobPush() }
                     Text("NUMBER / VALUE").font(Panel.labelFont).foregroundStyle(Panel.label)
                     // raised so it sits as far above the PARAMETER buttons as "◀ PARAMETER ▶" sits below them
                     // (measured on screen, 2026-11-27); NUMBER / VALUE stays where it is

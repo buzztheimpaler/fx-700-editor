@@ -987,9 +987,22 @@ public final class EditorModel: ObservableObject {
     private var dragBase: Int?
     func dragNumber(by up: CGFloat) {
         if lcdEntry != nil { lcdEntry = nil }
-        if dragBase == nil { dragBase = selectNumber }
-        let n = min(max(dragBase! + Int((up / 6).rounded(.towardZero)), 1), 128)     // one patch per 6 points
-        if n != selectNumber { selectNumber = n }
+        if dragBase == nil { dragBase = knobIndex }
+        setKnobIndex(dragBase! + Int((up / 6).rounded(.towardZero)))     // one patch per 6 points, endless
+    }
+
+    /// The knob's place among all 256 patches: U001-U128 = 0-127, P001-P128 = 128-255.
+    var knobIndex: Int { PatchOrder.index(knobRef) }
+    /// Turning the knob (or dragging the LCD number): endless, U128 runs on into P001 and P128 back into U001, and
+    /// the reverse; USER / PRESET follows the bank.
+    func stepKnob(by steps: Int) { setKnobIndex(knobIndex + steps) }
+    private func setKnobIndex(_ i: Int) {
+        let preset: Bool, n: Int
+        switch PatchOrder.ref(at: i) { case .user(let u): (preset, n) = (false, u); case .preset(let p): (preset, n) = (true, p) }
+        guard preset != panel.selectIsPreset || n != panel.selectNumber else { return }
+        panel.selectIsPreset = preset
+        panel.selectNumber = n
+        knobMoved()
     }
     func endNumberDrag() {
         guard dragBase != nil else { return }

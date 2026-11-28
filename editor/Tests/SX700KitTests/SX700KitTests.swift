@@ -564,3 +564,17 @@ private struct Golden: Decodable {
         #expect(menu.map(\.codes) == direct.map(\.1), "U\(n) codes")
     }
 }
+
+/// The knob's endless order: U128 runs on into P001, P128 back into U001, and the same going down.
+@Test func knobCyclesThroughAll256() {
+    #expect(PatchOrder.ref(at: 0) == .user(1))
+    #expect(PatchOrder.ref(at: 127) == .user(128))
+    #expect(PatchOrder.ref(at: 128) == .preset(1))
+    #expect(PatchOrder.ref(at: 255) == .preset(128))
+    #expect(PatchOrder.ref(at: 256) == .user(1))                      // P128 + 1
+    #expect(PatchOrder.ref(at: -1) == .preset(128))                   // U001 - 1
+    #expect(PatchOrder.ref(at: PatchOrder.index(.user(128)) + 1) == .preset(1))
+    #expect(PatchOrder.ref(at: PatchOrder.index(.preset(1)) - 1) == .user(128))
+    #expect(PatchOrder.ref(at: 256 * 3 + 5) == .user(6))               // fast drags wrap more than once
+    for i in 0..<256 { #expect(PatchOrder.index(PatchOrder.ref(at: i)) == i) }
+}
