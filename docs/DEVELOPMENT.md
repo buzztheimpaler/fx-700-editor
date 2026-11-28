@@ -60,8 +60,8 @@ swift run SX700Editor      # opens the app
 
 ## Where we left off (2026-11-27)
 
-**Public release (2026-11-28):** GitHub repo `buzztheimpaler/fx-700-editor`, **private until Buzz says to make it
-public**; draft Release v0.1.0 with `FX-700-Editor-0.1.0.dmg` (Apple Silicon, ad hoc signed, built by
+**Public release (2026-11-28):** GitHub repo `buzztheimpaler/fx-700-editor`, **public since 2026-11-28**;
+Release v0.1.0 with `FX-700-Editor-0.1.0.dmg` (Apple Silicon, ad hoc signed, built by
 `editor/release/make_release.sh 0.1.0`). History was rewritten to drop backups/, logs/, Reference/ (the Roland PDF),
 docs/display-reference/ and docs/screenshots/; the old history is `backups/git-history-before-public-20261128.bundle`.
 App and plugin are now named FX-700 Editor (bundle IDs and AU codes unchanged). Push with
@@ -77,25 +77,25 @@ App and plugin are now named FX-700 Editor (bundle IDs and AU codes unchanged). 
      for an on/off, play: the unit should follow; in READ nothing is sent;
    - Latch or Touch: move a control in the plugin while playing; Logic should record it;
    - values shown in Logic (e.g. "Reverb Time: 3.00 s"; "(not in this patch)" when the effect type lacks it).
-   - **Rebuilt, auval passes (2026-11-28, from Buzz's offline check):** the Auto 1-8 menus list the settings the patch
+   - **Rebuilt, auval passes (2026-11-28, from the owner's offline check):** the Auto 1-8 menus list the settings the patch
      shown has first and mark the rest "(not in this patch)" (Delay Time exists only in the Single delay type; U001
      uses the L/R delay); with a dump file shown, the knob push, a typed number and a drag show that User patch from
      the file instead of trying to select it on the unit (READ on the rocker goes back to the unit).
-   - **Rebuilt, auval passes (2026-11-28, Buzz's second offline check: recording works, the patch switch updates Logic):**
+   - **Rebuilt, auval passes (2026-11-28, the owner's second offline check: recording works, the patch switch updates Logic):**
      Logic kept old value text ("(not in this patch)") after a dump was opened or a slot assigned until the parameter
      was picked again. The plugin now tells Logic all values changed (`allParameterValues`) whenever what a parameter
      controls changes, and gives the new settings before the new values. Logic's lane labels redrawing only once its
-     main window is in front looks like Logic's own redraw. **Checked by Buzz:** changing what Auto 2 is assigned to redraws Logic's lane labels at once.
-   - **Rebuilt, auval passes (2026-11-28, Buzz's third check):** a project just reopened has no patch shown until the unit
+     main window is in front looks like Logic's own redraw. **Checked by the owner:** changing what Auto 2 is assigned to redraws Logic's lane labels at once.
+   - **Rebuilt, auval passes (2026-11-28, the owner's third check):** a project just reopened has no patch shown until the unit
      is read (projects keep settings only), so every Auto lane said "(not in this patch)". With no patch shown, the
      value text now uses the assigned setting as the first effect type that has it ("Delay Time L: 350 ms"); once a
      patch is shown it follows that patch as before. 38 tests.
-   - **Rebuilt, auval passes (2026-11-28, Buzz's note):** below about 66% (760 x 560) Logic's plugin window cut the editor
+   - **Rebuilt, auval passes (2026-11-28, the owner's note):** below about 66% (760 x 560) Logic's plugin window cut the editor
      off. Smaller windows now show the whole editor scaled down (checked in the app at 575 x 410); the Control rows'
      "from" no longer wraps. App testing option `--window-height N` added.
-   - **Rebuilt, auval passes (2026-11-28, Buzz's note):** before anything is shown (the display says FX-700 Editor),
+   - **Rebuilt, auval passes (2026-11-28, the owner's note):** before anything is shown (the display says FX-700 Editor),
      clicking or dragging the display, the knob and USER / PRESET no longer choose a patch; the footer says to press
-     READ on the rocker or open a dump file first. **Checked in Logic by Buzz.** Also checked: the no-patch
+     READ on the rocker or open a dump file first. **Checked in Logic by the owner.** Also checked: the no-patch
      value text and the scaled-down window (both worked).
 2. Then perhaps a patch librarian.
 
