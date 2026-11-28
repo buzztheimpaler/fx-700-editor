@@ -687,7 +687,7 @@ public final class EditorModel: ObservableObject {
 
     private func baseLCD(nameVisible: Bool) -> LCDScreen {
         if isBrowsing {
-            return otherPatchScreen(knobRef, nameVisible: nameVisible, unknownName: " PUSH TO SELECT ")
+            return otherPatchScreen(knobRef, nameVisible: nameVisible, unknownName: "                ")   // blank until its name is read
         }
         if let sel = selectingRef, sel == knobRef, sel != shownRef {     // selected, its read on the way: steady
             return otherPatchScreen(sel, nameVisible: true, unknownName: "                ")
@@ -945,7 +945,7 @@ public final class EditorModel: ObservableObject {
             }
         }
         browseWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)   // soon after the knob or a drag pauses
     }
 
     /// Select a patch on the unit, then read it so the controls show what's playing.
