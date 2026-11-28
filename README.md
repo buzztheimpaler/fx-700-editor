@@ -88,7 +88,8 @@ swift run SX700Editor      # opens the app
      "from" no longer wraps. App testing option `--window-height N` added.
    - **Rebuilt, auval passes (2026-11-28, Buzz's note):** before anything is shown (the display says FX-700 Editor),
      clicking or dragging the display, the knob and USER / PRESET no longer choose a patch; the footer says to press
-     READ on the rocker or open a dump file first.
+     READ on the rocker or open a dump file first. **Checked in Logic by Buzz.** Also checked: the no-patch
+     value text and the scaled-down window (both worked).
 2. Then perhaps a patch librarian.
 
 **Logic automation (2026-11-28, owner's choices):** a fixed set (BYPASS, the five effects' on/off, Output Level L
