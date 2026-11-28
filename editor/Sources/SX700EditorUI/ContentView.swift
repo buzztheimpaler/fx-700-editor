@@ -95,13 +95,14 @@ public struct ContentView: View {
     // MARK: Status bar at the bottom of the window
 
     private var statusBar: some View {
+        // green while the editor shows the patch playing on the unit; a dump file's name only when one is open
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(model.status).font(.callout).foregroundStyle(.secondary)
+            Text(model.status).font(.callout)
+                .foregroundStyle(model.editsGoToUnit ? Color.green : Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)   // wraps instead of being cut off
             Spacer(minLength: 8)
-            if let s = model.source {
-                Label(s.description, systemImage: model.editsGoToUnit ? "dot.radiowaves.left.and.right" : "doc")
-                    .font(.caption).foregroundStyle(model.editsGoToUnit ? .green : .secondary)
+            if case .dumpFile(let name, _)? = model.source {
+                Label(name, systemImage: "doc").font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
             }
         }
