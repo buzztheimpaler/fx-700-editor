@@ -402,10 +402,9 @@ struct ControlAssignView: View {
                 if canSendTarget {
                     Picker("", selection: Binding(get: { target }, set: { model.setControlTarget(assign: assign, to: $0) })) {
                         if tspec == nil { Text(Names.param(ControlAssign.targetName(target)) + " (not in this patch)").tag(target) }
-                        ForEach(ControlAssign.Group.allCases, id: \.self) { g in
-                            let codes = (0..<240).filter { ControlAssign.group($0) == g && ControlAssign.spec(forTarget: $0, in: patch) != nil }
-                            if !codes.isEmpty {
-                                Section(g.rawValue) { ForEach(codes, id: \.self) { Text(Names.param(ControlAssign.targetName($0))).tag($0) } }
+                        ForEach(ControlAssign.targetMenu(for: patch), id: \.group) { section in
+                            Section(section.group.rawValue) {
+                                ForEach(section.codes, id: \.self) { Text(Names.param(ControlAssign.targetName($0))).tag($0) }
                             }
                         }
                     }

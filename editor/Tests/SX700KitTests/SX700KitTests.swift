@@ -549,3 +549,18 @@ private struct Golden: Decodable {
         #expect(p.algorithm == PresetNames.algorithms[n - 1], "P\(n) algorithm")
     }
 }
+
+/// The cached Control target menu lists exactly the targets a full check of all 240 finds, for every patch.
+@Test func controlTargetMenuMatchesFullCheck() throws {
+    let d = try loadDump()
+    for n in 1...128 {
+        let p = try #require(d.patch(n))
+        let menu = ControlAssign.targetMenu(for: p)
+        let direct = ControlAssign.Group.allCases.compactMap { g -> (ControlAssign.Group, [Int])? in
+            let codes = (0..<240).filter { ControlAssign.group($0) == g && ControlAssign.spec(forTarget: $0, in: p) != nil }
+            return codes.isEmpty ? nil : (g, codes)
+        }
+        #expect(menu.map(\.group) == direct.map(\.0), "U\(n) sections")
+        #expect(menu.map(\.codes) == direct.map(\.1), "U\(n) codes")
+    }
+}

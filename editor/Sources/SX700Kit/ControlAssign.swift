@@ -1,3 +1,4 @@
+import Foundation
 /// Control assigns 1-3 (COMMON): five 16-bit words each at 0x038 + (assign x 5 + field) x 4, in the order
 /// Target, Min, Max, Source, Mode (verified on the U1 display). Live edits of these words work like any other
 /// parameter (tested 2026-11-26 on U8: Max and Source changed at once, nothing else moved).
@@ -73,6 +74,23 @@ public enum ControlAssign {
 
     /// The parameter a target code points at in this patch (its range and how it's shown), or nil when that
     /// parameter isn't in the patch's current effect types. Bypass is 0/1.
+    /// The targets a patch can use, by section, in menu order. Which targets exist depends only on the four effect
+    /// types, so the list is worked out once per combination and kept (the COMMON page redraws often, e.g. while
+    /// the knob browses, and checking all 240 targets each time made it lag).
+    public static func targetMenu(for p: Patch) -> [(group: Group, codes: [Int])] {
+        let key = [Delay.typeOffset, Reverb.typeOffset, Modulation.typeOffset, RSS.typeOffset].map { p.word($0) }
+        menuLock.lock(); defer { menuLock.unlock() }
+        if let cached = menuCache[key] { return cached }
+        let menu: [(group: Group, codes: [Int])] = Group.allCases.compactMap { g in
+            let codes = (0..<240).filter { group($0) == g && spec(forTarget: $0, in: p) != nil }
+            return codes.isEmpty ? nil : (g, codes)
+        }
+        menuCache[key] = menu
+        return menu
+    }
+    private static let menuLock = NSLock()
+    nonisolated(unsafe) private static var menuCache: [[Int]: [(group: Group, codes: [Int])]] = [:]
+
     public static func spec(forTarget code: Int, in p: Patch) -> ParamSpec? {
         guard targetNames.indices.contains(code), !notTargetable.contains(code) else { return nil }
         let name = targetNames[code]
