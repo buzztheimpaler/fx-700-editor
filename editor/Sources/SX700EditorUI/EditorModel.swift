@@ -139,19 +139,20 @@ public final class EditorModel: ObservableObject {
     @Published var showUtility = false
     /// Which stored patch the editor shows, when known (for the LCD's big patch number).
     @Published private(set) var shownRef: Writes.PatchRef? {
-        didSet {   // the patch box next to the display follows the patch shown
+        didSet {   // the knob follows the patch shown
             switch shownRef {
             case .user(let n): selectIsPreset = false; selectNumber = n
             case .preset(let n): selectIsPreset = true; selectNumber = n
             case nil: break
             }
+            updateBlink()
         }
     }
     private var pendingSelectRef: Writes.PatchRef?
 
     // Stage 3: select and store
-    @Published var selectIsPreset = false
-    @Published var selectNumber = 1
+    @Published var selectIsPreset = false { didSet { knobMoved() } }
+    @Published var selectNumber = 1 { didSet { knobMoved() } }
     @Published var storeSlot = 128
     @Published var pendingStore: PendingStore?
     @Published private(set) var storeBusy = false
@@ -219,6 +220,10 @@ public final class EditorModel: ObservableObject {
             let patch = args.firstIndex(of: "--patch").flatMap { j in j + 1 < args.count ? Int(args[j + 1]) : nil }
             openDump(at: URL(fileURLWithPath: args[i + 1]), patch: patch)
         }
+        // Screenshot hook: point the knob at another patch (browsing). Turning the knob never sends anything.
+        if let i = args.firstIndex(of: "--browse"), i + 1 < args.count, let n = Int(args[i + 1]), (1...128).contains(n) {
+            selectNumber = n
+        }
         // Test hook: show in the log what a store would send. Sending is always off at launch, so this can't write.
         if args.contains("--dry-run-store") {
             precondition(!sendEnabled)
@@ -258,8 +263,10 @@ public final class EditorModel: ObservableObject {
                 self.assembler = nil
                 if self.readCompletion != nil {
                     self.readCompletion = nil
-                    self.storeBusy = false
-                    self.note("store stopped: nothing was written")
+                    if self.storeBusy {          // (a browsing read has nothing to stop)
+                        self.storeBusy = false
+                        self.note("store stopped: nothing was written")
+                    }
                 }
             }
         }
@@ -546,8 +553,17 @@ public final class EditorModel: ObservableObject {
         }
     }
 
-    /// What the LCD shows: the unit's main screen for the patch in the editor.
-    var lcd: LCDScreen {
+    /// What the LCD shows: the unit's main screen for the patch in the editor. While the knob points at another
+    /// patch (browsing, as on the unit) it shows that patch, and the name row blinks: `nameVisible` is the blink phase.
+    func lcd(nameVisible: Bool = true) -> LCDScreen {
+        if isBrowsing {
+            let ref = knobRef
+            let info = browseInfo(ref)
+            let algo = info.flatMap { Tables.algorithms.indices.contains($0.algorithm) ? Tables.algorithms[$0.algorithm] : nil }
+            let name = info?.name ?? Array(" PUSH TO SELECT ".utf8)
+            return .patchScreen(bank: selectIsPreset ? "P" : "U", number: selectNumber, algorithm: algo,
+                                nameBytes: nameVisible ? name : Array(repeating: 0x20, count: 16))
+        }
         guard let p = patch else { return .text(" SX-700  EDITOR", sendEnabled ? "      SEND" : "      READ") }
         var bank: Character?, number: Int?
         switch shownRef {
@@ -710,6 +726,68 @@ public final class EditorModel: ObservableObject {
 
     var selectLabel: String { (selectIsPreset ? "P" : "U") + String(format: "%03d", selectNumber) }
 
+    // MARK: Browsing with the knob (as on the unit: the number changes, the name row blinks until the knob is pushed)
+
+    /// The patch the knob points at.
+    var knobRef: Writes.PatchRef { selectIsPreset ? .preset(selectNumber) : .user(selectNumber) }
+    /// The knob points at a different patch from the one shown.
+    var isBrowsing: Bool { shownRef != nil && knobRef != shownRef }
+    /// The unit blinks the name row 98 times a minute (counted by the owner), on and off equally.
+    static let blinkHalfPeriod: TimeInterval = 60.0 / 98.0 / 2
+
+    /// Names and algorithms of stored User patches, read while browsing (the unit can't be asked for Preset ones).
+    private var browseNames: [Int: (algorithm: Int, name: [UInt8])] = [:]
+    private var browseWork: DispatchWorkItem?
+
+    private func browseInfo(_ ref: Writes.PatchRef) -> (algorithm: Int, name: [UInt8])? {
+        guard case .user(let n) = ref else { return nil }
+        if case .dumpFile = source, let p = dump?.patch(n) {
+            return (p.algorithm, stride(from: 0, to: 0x20, by: 2).map { UInt8(p.byte($0)) })
+        }
+        return browseNames[n]
+    }
+
+    /// After the knob stops on a User patch whose name isn't known, read that stored patch (RQ1, read only) for its
+    /// name and algorithm.
+    @Published private(set) var blinkOn = true
+    private var blinkTimer: Timer?
+
+    /// Run the blink while browsing; stop it (name shown) otherwise.
+    private func updateBlink() {
+        if isBrowsing {
+            guard blinkTimer == nil else { return }
+            blinkOn = true
+            let t = Timer(timeInterval: Self.blinkHalfPeriod, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.blinkOn.toggle() }
+            }
+            RunLoop.main.add(t, forMode: .common)       // keeps blinking while a menu is open
+            blinkTimer = t
+        } else {
+            blinkTimer?.invalidate(); blinkTimer = nil
+            if !blinkOn { blinkOn = true }
+        }
+    }
+
+    private func knobMoved() {
+        updateBlink()
+        browseWork?.cancel()
+        guard isBrowsing, case .user(let n) = knobRef, browseInfo(knobRef) == nil, case .unit = source else { return }
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.isBrowsing, self.knobRef == .user(n), self.assembler == nil, !self.storeBusy
+                else { return }
+                self.read(.user(n)) { [weak self] p in
+                    guard let self else { return }
+                    self.browseNames[n] = (p.algorithm, stride(from: 0, to: 0x20, by: 2).map { UInt8(p.byte($0)) })
+                    self.objectWillChange.send()
+                    self.status = self.isBrowsing ? "\(self.selectLabel): push the knob to select it." : self.status
+                }
+            }
+        }
+        browseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+    }
+
     /// Select a patch on the unit, then read it so the controls show what's playing.
     /// The NUMBER/VALUE knob's push (ENTER): reloads the patch shown when the number is the patch now playing,
     /// otherwise selects the number on the unit (and reads it).
@@ -749,6 +827,7 @@ public final class EditorModel: ObservableObject {
     func beginStore() {
         guard let p = patch else { note("no patch to store"); return }
         let n = storeSlot
+        browseNames[n] = nil            // its name may change
         guard let msgs = try? Writes.storePatch(p, toUser: n, deviceID: deviceID),
               let rq1 = try? Messages.readPatch(.user(n), deviceID: deviceID) else { return }
         guard sendEnabled else {

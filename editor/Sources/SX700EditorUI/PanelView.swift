@@ -269,7 +269,8 @@ struct FrontPanel: View {
     var body: some View {
         HStack(alignment: .top, spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
-                LCDBezel(screen: model.lcd, dot: 3.8)
+                // while the knob points at another patch the name row blinks until the knob is pushed, as on the unit
+                LCDBezel(screen: model.lcd(nameVisible: model.blinkOn), dot: 3.8)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("SX-700").font(.system(size: 17, weight: .black).width(.expanded))
                     Text("STUDIO EFFECTS EDITOR").font(.system(size: 10.5, weight: .heavy).width(.expanded))
@@ -422,12 +423,12 @@ struct FrontPanel: View {
         .frame(width: 2 * PanelButton.columnWidth + 4)
     }
 
-    /// Which patch the knob points at: USER | PRESET, the typeable number, and SELECT (level with the second row).
+    /// Which bank the knob browses: USER | PRESET, and SELECT (level with the second row). The number itself shows
+    /// on the LCD while browsing, as on the unit.
     private var bankCluster: some View {
         VStack(alignment: .center, spacing: 0) {
-            VStack(alignment: .center, spacing: 6) {      // USER | PRESET centred over the number box
+            VStack(alignment: .center, spacing: 6) {
                 BankSwitch(isPreset: $model.selectIsPreset)
-                PatchNumberField(number: $model.selectNumber, isPreset: $model.selectIsPreset, showStepper: false)
             }
             .padding(.top, 10)
             .frame(height: FrontPanel.secondRowY, alignment: .top)
