@@ -6,8 +6,12 @@ import SX700Kit
 
 /// Colours and pieces of the SX-700's front panel, from the owner's photos (docs/display-reference). No logo.
 enum Panel {
-    /// The one size for every printed label on the panel (button names, NUMBER / VALUE, PARAMETER, SEND / READ ...).
-    static let labelFont = Font.system(size: 9.5, weight: .semibold)
+    /// The one size for every printed label on the panel (button names, NUMBER / VALUE, PARAMETER, SEND / READ ...):
+    /// the size at which "◀ PARAMETER ▶" spans the two PARAMETER buttons (measured on screen, 2026-11-27).
+    static let labelSize: CGFloat = 13.2
+    static let labelFont = Font.system(size: labelSize, weight: .semibold)
+    /// The height of one label line at that size.
+    static let labelLine: CGFloat = 16
     /// The black plastic of the knob and the rocker: lighter at the top left, darker at the bottom right.
     /// The rocker's bezel: dark grey, not pure black; the rocker's pushed-in end blends into it.
     static let bezel = Color(white: 0.13)
@@ -72,6 +76,9 @@ struct PanelButton: View {
     var help: String? = nil
     /// Every button sits in a column of this width, so the EFFECT PARAMETER row lines up with the row below.
     static let columnWidth: CGFloat = 58
+    /// The button body's width, and where it starts inside its column.
+    static let buttonWidth: CGFloat = 40
+    static let buttonInset: CGFloat = (columnWidth - buttonWidth) / 2
     let action: () -> Void
 
     private var labelColor: Color {
@@ -85,9 +92,9 @@ struct PanelButton: View {
                 .font(Panel.labelFont)
                 .foregroundStyle(glow && !onSilver ? Color.black : labelColor)
                 .lineLimit(1).fixedSize()
-                .frame(height: 12)          // same label line as the rocker's SEND / READ
+                .frame(height: Panel.labelLine)          // same label line as the rocker's SEND / READ
                 // the page shown: dark text on a lit pill, like the USER / PRESET switch, so it can't be missed
-                .padding(.horizontal, glow && !onSilver ? 4 : 0)
+                .padding(.horizontal, glow && !onSilver ? 3 : 0)
                 .background {
                     if glow && !onSilver {
                         RoundedRectangle(cornerRadius: 3).fill(LCDView.lit)
@@ -111,7 +118,7 @@ struct PanelButton: View {
                             .shadow(color: Panel.ledRed.opacity(0.9), radius: 4)
                     }
                 }
-                .frame(width: 40, height: 15)
+                .frame(width: Self.buttonWidth, height: 15)
                 .overlay(RoundedRectangle(cornerRadius: 2.5).stroke(Color.black.opacity(0.85), lineWidth: 1))
                 .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
             }
@@ -132,7 +139,7 @@ struct SendRocker: View {
     var enabled = true
 
     /// Label line height at Panel.labelFont plus the 3 pt gap PanelButton uses between label and button.
-    private static let labelBlock: CGFloat = 12 + 3
+    private static let labelBlock: CGFloat = Panel.labelLine + 3
     /// From the top of READ's button to the bottom of UTILITY's button.
     private static let housingHeight: CGFloat = FrontPanel.secondRowY + labelBlock + 15 - (FrontPanel.topRowInset + labelBlock)
 
@@ -140,7 +147,7 @@ struct SendRocker: View {
         VStack(spacing: 3) {
             Circle().fill(on ? Panel.ledRed : Color(white: 0.22)).frame(width: 5, height: 5)
                 .shadow(color: on ? Panel.ledRed : .clear, radius: 4)
-            Text("SEND").font(Panel.labelFont).frame(height: 12)
+            Text("SEND").font(Panel.labelFont).frame(height: Panel.labelLine)
                 .foregroundStyle(on ? Panel.label : Panel.label.opacity(0.55))
             Button { on.toggle() } label: {
                 ZStack {
@@ -170,7 +177,7 @@ struct SendRocker: View {
             }
             .buttonStyle(.plain)
             .disabled(!enabled)
-            Text("READ").font(Panel.labelFont).frame(height: 12)
+            Text("READ").font(Panel.labelFont).frame(height: Panel.labelLine)
                 .lineLimit(1).fixedSize()
                 .foregroundStyle(on ? Panel.label.opacity(0.55) : Panel.label)
         }
@@ -304,6 +311,38 @@ extension VerticalAlignment {
     static let capTop = VerticalAlignment(CapTop.self)
 }
 
+/// "◀ PARAMETER ▶" under the two PARAMETER buttons, sized so the arrows reach the buttons' outer edges. The arrows
+/// keep their size relative to the word (7 to 9.5, as before); the gap beside the word is half what it was.
+struct ParameterLabel: View {
+    let width: CGFloat
+    @State private var measured: CGFloat = 0
+    private static let probe: CGFloat = 12
+
+    private func line(_ size: CGFloat) -> some View {
+        HStack(spacing: size * 2.5 / 9.5) {
+            Text("◀").font(.system(size: size * 7 / 9.5))
+            Text("PARAMETER").font(.system(size: size, weight: .semibold))
+            Text("▶").font(.system(size: size * 7 / 9.5))
+        }
+        .fixedSize()
+    }
+
+    var body: some View {
+        let size = measured > 0 ? Self.probe * width / measured : Self.probe
+        let f = NSFont.systemFont(ofSize: size, weight: .semibold)
+        // laid out exactly as tall as the capitals, so centring it centres the letters themselves
+        line(size)
+            .offset(y: -(f.ascender - f.capHeight))
+            .frame(height: f.capHeight, alignment: .top)
+            .foregroundStyle(Panel.label)
+            .opacity(measured > 0 ? 1 : 0)
+            .background {
+                line(Self.probe).hidden()
+                    .background(GeometryReader { g in Color.clear.onAppear { measured = g.size.width } })
+            }
+    }
+}
+
 /// The front panel: display, EFFECT PARAMETER buttons, patch number, READ / UTILITY, and SEND.
 struct FrontPanel: View {
     /// The size the panel is laid out at; ScaledPanel shrinks it to fit narrower windows.
@@ -315,7 +354,7 @@ struct FrontPanel: View {
     /// Space above and below the title under the LCD (the title is laid out as tall as its capitals).
     static let titleGap: CGFloat = 12
     /// The plate and its two button rows: from the plate's top to the bottom of the second row's buttons.
-    static let rowsHeight: CGFloat = secondRowY + 12 + 3 + 15
+    static let rowsHeight: CGFloat = secondRowY + Panel.labelLine + 3 + 15
     @EnvironmentObject var model: EditorModel
     @State private var showWrite = false
     /// Height of the LCD + title column, which sets the panel's height.
@@ -356,7 +395,7 @@ struct FrontPanel: View {
                 Color.clear.onAppear { leftHeight = g.size.height }.onChange(of: g.size.height) { leftHeight = $0 }
             })
             effectParameter.padding(.top, drop)
-            knobCluster(drop: drop)
+            knobCluster(drop: drop, bottomSpace: leftHeight + Self.titleGap - drop - Self.rowsHeight)
             VStack(spacing: 0) {
                 // BYPASS where it is on the unit (level with the EFFECT PARAMETER buttons). Reloading moved to the
                 // knob's push. UTILITY is level with COMMON ... WRITE.
@@ -393,9 +432,9 @@ struct FrontPanel: View {
                     .frame(width: 384, height: 70)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("EFFECT PARAMETER")
-                        .font(.system(size: 12, weight: .medium).italic())
+                        .font(.system(size: Panel.labelSize, weight: .medium).italic())
                         .foregroundStyle(Panel.blueMid)       // the faceplate's blue
-                        .padding(.leading, 34).padding(.top, 6)
+                        .padding(.leading, 34).padding(.top, 3)
                         .frame(height: FrontPanel.topRowInset - 2, alignment: .top)
                     HStack(spacing: 4) {
                         ForEach(["EQ", "MOD", "DELAY", "REVERB", "RSS"], id: \.self) { p in
@@ -453,10 +492,10 @@ struct FrontPanel: View {
 
     /// As on the unit: the knob in the middle, its label under it, and the two PARAMETER buttons directly below,
     /// level with COMMON ... WRITE, with "◀ PARAMETER ▶" under them.
-    private func knobCluster(drop: CGFloat) -> some View {
+    private func knobCluster(drop: CGFloat, bottomSpace: CGFloat) -> some View {
         VStack(spacing: 0) {
             // USER | PRESET at the top (which bank the knob browses); the knob and its labels centred between it and
-            // the PARAMETER buttons. The buttons' blank label line (12 + 3) is counted as gap, so the extra 15 below.
+            // the PARAMETER buttons. The buttons' blank label line (+ 3) is counted as gap, so the extra below.
             VStack(spacing: 0) {
                 BankSwitch(isPreset: $model.selectIsPreset)
                     .padding(.top, -3.5)
@@ -468,20 +507,18 @@ struct FrontPanel: View {
                 }
                 Spacer(minLength: 0)
             }
-            .frame(height: FrontPanel.secondRowY + drop + 15, alignment: .top)
-            .padding(.bottom, -15)
+            .frame(height: FrontPanel.secondRowY + drop + Panel.labelLine + 3, alignment: .top)
+            .padding(.bottom, -(Panel.labelLine + 3))
             // from the panel's top down to the PARAMETER buttons, which stay level with COMMON ... WRITE
             HStack(spacing: 4) {
                 PanelButton(title: " ", help: "Previous page") { model.stepPage(-1) }
                 PanelButton(title: " ", help: "Next page") { model.stepPage(1) }
             }
-            HStack(spacing: 5) {
-                Text("◀").font(.system(size: 7))
-                Text("PARAMETER").font(Panel.labelFont)
-                Text("▶").font(.system(size: 7))
-            }
-            .foregroundStyle(Panel.label)
-            .padding(.top, 3)
+            // from the left button's outer edge to the right one's (+ 3: the arrows' ink sits 1.5 pt inside their
+            // bounds), centred top to bottom between the buttons and the panel's bottom edge
+            ParameterLabel(width: 2 * PanelButton.columnWidth + 4 - 2 * PanelButton.buttonInset + 3)
+                .frame(height: max(bottomSpace, 1))
+                .padding(.bottom, -FrontPanel.titleGap)
         }
         .frame(width: 2 * PanelButton.columnWidth + 4)
     }
