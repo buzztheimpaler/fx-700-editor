@@ -67,7 +67,7 @@ docs/display-reference/ and docs/screenshots/; the old history is `backups/git-h
 App and plugin are now named FX-700 Editor (bundle IDs and AU codes unchanged). Push with
 `git -c 'credential.helper=!gh auth git-credential' push`.
 
-**Plugin window at 50% (2026-11-28, the owner's note, not yet rebuilt):** on Harmonist patches the page was cut off
+**Plugin window at 50% (2026-11-28, the owner's note; plugin rebuilt, auval passes):** on Harmonist patches the page was cut off
 on both sides below about 86%: the Scale Table (about 1050 points wide) held the page wider than the window. The table
 now scrolls sideways on its own. The scale-down below 760 x 560 is now AppKit's (ScaledEditorView, bounds larger
 than the frame) instead of SwiftUI's scaleEffect. Checked in the app after live resizes (`--resize-to WxH`).
