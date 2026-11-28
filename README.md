@@ -61,13 +61,11 @@ swift run SX700Editor      # opens the app
 ## Where we left off (2026-11-27)
 
 **Start of next session, in order:**
-1. If the plugin hasn't been rebuilt since the second batch of 2026-11-27 notes, rebuild on the owner's go-ahead
-   (quit and reopen Logic afterwards), then try in Logic: BYPASS (in SEND), typing a patch number or a name on the
-   LCD (does Logic take any keys, e.g. space?), knob push / SELECT-less selecting, dragging the LCD number, the
-   blinking while browsing, and the names read while browsing.
-2. Then Logic automation, then perhaps a patch librarian.
+1. Logic automation (agreed next feature), then perhaps a patch librarian.
 
-**2026-11-27, second batch (done in code, 33 tests; plugin rebuild waits for the owner):**
+**2026-11-27, second batch (done, 33 tests, plugin rebuilt, auval). Checked in Logic by the owner:** BYPASS in
+SEND, typing a patch number or a name on the LCD, the knob push selecting what was typed, dragging the LCD number,
+the blinking while browsing, and names appearing (blank until read, no "PUSH TO SELECT"). All worked.
 - MIDI: the unit stopped answering because the MIDI interface had stopped passing MIDI; unplugging and replugging
   it fixed it. Try that first if reads go unanswered.
 - **BYPASS works** (owner's OK, `tools/bypass_test.py`): ON `F0 41 00 7A 12 40 00 02 01 3D F7` bypassed the unit
