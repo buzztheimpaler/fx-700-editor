@@ -120,6 +120,27 @@ public enum Messages {
         return [0xF0, SysEx.roland, UInt8(deviceID - 1), SysEx.modelID, SysEx.rq1] + body + [SysEx.checksum(body), 0xF7]
     }
 
+    /// BYPASS on or off: system setting 02 (booklet Table 1), written through the individual area `40 00 02`.
+    /// Tested 2026-11-27 (owner's OK): ON bypassed the unit, OFF undid it, and reading the system block back showed
+    /// 1 and then 0 each time.
+    public static func bypass(_ on: Bool, deviceID: Int = 1) -> [UInt8] {
+        let body: [UInt8] = [0x40, 0x00, 0x02, on ? 1 : 0]
+        return [0xF0, SysEx.roland, UInt8(deviceID - 1), SysEx.modelID, SysEx.dt1] + body + [SysEx.checksum(body), 0xF7]
+    }
+
+    /// RQ1 for the six system settings at `00 00 00` (Pitch, Bypass Mode, Bypass, Param Help, Contrast, Rx PC).
+    /// The unit answers with those six bytes and then more system data (`00 01 00`, `00 02 00`).
+    public static func readSystem(deviceID: Int = 1) -> [UInt8] {
+        let body: [UInt8] = [0x00, 0x00, 0x00, 0x00, 0x00, 0x06]
+        return [0xF0, SysEx.roland, UInt8(deviceID - 1), SysEx.modelID, SysEx.rq1] + body + [SysEx.checksum(body), 0xF7]
+    }
+
+    /// The bypass state in a system-block reply, or nil if the message isn't one.
+    public static func bypassState(fromReply m: [UInt8]) -> Bool? {
+        guard let d = DT1(m), d.checksumOK, d.address == Address(0x00, 0x00, 0x00), d.data.count >= 3 else { return nil }
+        return d.data[2] == 1
+    }
+
     /// The patch a patch-number reply names: ("U", n) or ("P", n), or nil if it isn't one.
     public static func patchNumber(fromReply m: [UInt8]) -> (bank: Character, number: Int)? {
         guard let d = DT1(m), d.checksumOK, d.address == Address(0x61, 0x04, 0x00), d.data.count == 2 else { return nil }
@@ -151,7 +172,7 @@ public enum Messages {
     /// Last line of defence before anything is transmitted: an SX-700 RQ1, a 16-bit DT1 into the 60 xx xx area, or
     /// the one-byte algorithm DT1 at 60 00 22.
     public static func isAllowedToSend(_ m: [UInt8]) -> Bool {
-        guard m.count >= 12, m.first == 0xF0, m.last == 0xF7, m[1] == SysEx.roland, m[3] == SysEx.modelID else {
+        guard m.count >= 11, m.first == 0xF0, m.last == 0xF7, m[1] == SysEx.roland, m[3] == SysEx.modelID else {
             return false
         }
         guard SysEx.checksum(m[5..<(m.count - 2)]) == m[m.count - 2] else { return false }
@@ -163,6 +184,8 @@ public enum Messages {
             if m.count == 14 { return m[5] == 0x60 }
             // the algorithm (algorithmEdit): 60 00 22, A1...B9 only
             if m.count == 12 && Array(m[5...7]) == [0x60, 0x00, 0x22] { return m[8] <= 0x0F && m[9] <= 0x0F && Int(m[8]) << 4 | Int(m[9]) <= 17 }
+            // BYPASS (bypass): system 02 through 40 00 02, OFF or ON only
+            if m.count == 11 && Array(m[5...7]) == [0x40, 0x00, 0x02] { return m[8] <= 1 }
             // One-byte name-character DT1s (liveNameCharacter) are NOT allowed out: tested 2026-11-26, the unit
             // garbled the bytes after the name and changed the playing patch's algorithm (see the layout doc).
         }

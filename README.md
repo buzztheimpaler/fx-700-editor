@@ -61,15 +61,23 @@ swift run SX700Editor      # opens the app
 ## Where we left off (2026-11-27)
 
 **Start of next session, in order:**
-1. The owner checks why the SX-700 doesn't answer MIDI (power and normal screen, both MIDI cables to the
-   MIDI interface, interface routing, UTILITY Device ID 1). Then one read-only check: `tools/read_patch_number.py`
-   (still "replies: none" at 05:35 on 2026-11-27).
-2. The owner closes and reopens the plugin window in Logic to see the 2026-11-27 build (already rebuilt and
-   registered), and tries Save Setting from the plugin window's settings menu.
-3. BYPASS test, only with the owner's OK after showing the bytes (inferred from booklet Table 1, individual area
-   40, unverified): ON `F0 41 00 7A 12 40 00 02 01 3D F7`, OFF `F0 41 00 7A 12 40 00 02 00 3E F7`. If it works,
-   wire the plugin's BYPASS button to it.
-4. Then Logic automation, then perhaps a patch librarian.
+1. If the plugin hasn't been rebuilt since the second batch of 2026-11-27 notes, rebuild on the owner's go-ahead
+   (quit and reopen Logic afterwards), then try in Logic: BYPASS (in SEND), typing a patch number or a name on the
+   LCD (does Logic take any keys, e.g. space?), knob push / SELECT-less selecting, dragging the LCD number, the
+   blinking while browsing, and the names read while browsing.
+2. Then Logic automation, then perhaps a patch librarian.
+
+**2026-11-27, second batch (done in code, 33 tests; plugin rebuild waits for the owner):**
+- MIDI: the unit stopped answering because the MIDI interface had stopped passing MIDI; unplugging and replugging
+  it fixed it. Try that first if reads go unanswered.
+- **BYPASS works** (owner's OK, `tools/bypass_test.py`): ON `F0 41 00 7A 12 40 00 02 01 3D F7` bypassed the unit
+  (owner saw it), OFF `… 00 3E F7` undid it; reading the system block (`F0 41 00 7A 11 00 00 00 00 00 06 7A F7`)
+  showed Bypass 1, then 0. The plugin's BYPASS button now sends it (SEND only) and reads the state back.
+- Renames from the LCD all land (read back "smell" on U002); the unit's own screen runs one rename behind.
+- Panel: knob browses with the LCD showing the patch and the name row blinking (98 per minute) until pushed;
+  type a number or a name on the LCD; drag the number; SELECT removed; USER/PRESET above the knob; one label size
+  (13.2 pt) set by "◀ PARAMETER ▶" spanning its buttons; the title reads "FX-700 STUDIO EFFECTS EDITOR" and spans
+  the bezel; the window is 1150 wide.
 
 **Pick up here (details):**
 0. **2026-11-27, the owner's UI notes (done, plugin rebuilt, 32 tests, auval):** the manual's full names everywhere (parameters, types, sources, values); notes in their own style (icon, colour, box, bigger text); darker LCD background; scale-table cells are dropdowns; "Scale Table From" (was TblSrc?) shows the source patch; the project no longer keeps a patch (a setting saved from the plugin's own settings menu does, and loading it offers the patch); pushing the knob reloads the patch shown or selects the number; RELOAD replaced by BYPASS (not active: needs a test, booklet Table 1 BYPASS at system offset 00 00 02); algorithm diagrams from the manual pp. 24-26 on COMMON; menus follow the A/B algorithm type rules (manual p. 26). **Open:** the unit stopped answering MIDI on 2026-11-27 (no reply to reads from the plugin or the Python tools): check power, cables, interface routing, Device ID.

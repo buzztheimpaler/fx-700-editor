@@ -536,6 +536,12 @@ that can't be confused with another.
 | 5 | 0F → 0C | LCD Contrast | as shown | verified. The booklet says "1(0) – 15(14)", i.e. raw = shown − 1; the display says raw = shown |
 | 6 | 01 → 01 | Rx PRG CHANGE | 0 = OFF, 1 = ON | booklet Table 1 |
 
+**Switching BYPASS over MIDI (tested 2026-11-27, owner's OK).** One DT1 to the individual system area,
+`F0 41 00 7A 12 40 00 02 01 3D F7` (ON) / `F0 41 00 7A 12 40 00 02 00 3E F7` (OFF). ON bypassed the unit (the
+owner saw it); OFF undid it. RQ1 `F0 41 00 7A 11 00 00 00 00 00 06 7A F7` reads the six settings back (Bypass 0, then 1
+after ON, then 0 after OFF). The reply is the six bytes at `00 00 00` followed by more system data at `00 01 00` and
+`00 02 00` (128 bytes each, values 00 00 … 07 0F: apparently the program-change map). No reply to the DT1 itself.
+
 **MIDI Channel, Device ID and Omni are not in the system block.** No byte took 3/2 (channel) or 5/4 (ID).
 The Device ID appears only as the message header byte: `00` for ID 1 and `04` for ID 5, so **header = ID − 1**
 (verified at two points). MIDI Channel doesn't appear anywhere in the dump. That means loading a

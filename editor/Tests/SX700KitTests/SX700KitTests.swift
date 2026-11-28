@@ -514,3 +514,24 @@ private struct Golden: Decodable {
     let u120 = try #require(dump.patch(120))          // Rotary: B only
     #expect(Algorithms.conflict(u120, algorithm: 0) != nil && Algorithms.conflict(u120, algorithm: 9) == nil)
 }
+
+/// BYPASS: the exact bytes approved and tested on the unit on 2026-11-27, the send guard, and a real system reply.
+@Test func bypassMatchesTheTest() {
+    #expect(Messages.bypass(true) == bytes("F0 41 00 7A 12 40 00 02 01 3D F7"))
+    #expect(Messages.bypass(false) == bytes("F0 41 00 7A 12 40 00 02 00 3E F7"))
+    #expect(Messages.readSystem() == bytes("F0 41 00 7A 11 00 00 00 00 00 06 7A F7"))
+    #expect(Messages.isAllowedToSend(Messages.bypass(true)))
+    #expect(Messages.isAllowedToSend(Messages.bypass(false)))
+    #expect(Messages.isAllowedToSend(Messages.readSystem()))
+    // any other value, or another system setting, stays blocked
+    let two: [UInt8] = [0x40, 0x00, 0x02, 0x02]
+    #expect(!Messages.isAllowedToSend([0xF0, 0x41, 0x00, 0x7A, 0x12] + two + [SysEx.checksum(two), 0xF7]))
+    let mode: [UInt8] = [0x40, 0x00, 0x01, 0x01]
+    #expect(!Messages.isAllowedToSend([0xF0, 0x41, 0x00, 0x7A, 0x12] + mode + [SysEx.checksum(mode), 0xF7]))
+    // the unit's reply to readSystem with BYPASS off (2026-11-27): Pitch 5, Mode 0, Bypass 0, Help 1, Contrast 8, Rx PC 1
+    let off = bytes("F0 41 00 7A 12 00 00 00 05 00 00 01 08 01 71 F7")
+    #expect(Messages.bypassState(fromReply: off) == false)
+    var on = off; on[10] = 1; on[14] = SysEx.checksum(on[5..<14])
+    #expect(Messages.bypassState(fromReply: on) == true)
+    #expect(Messages.bypassState(fromReply: Messages.bypass(true)) == nil)
+}

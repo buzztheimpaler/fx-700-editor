@@ -282,6 +282,13 @@ public final class EditorModel: ObservableObject {
     }
 
     private func received(_ m: [UInt8]) {
+        if let on = Messages.bypassState(fromReply: m) {
+            bypassOn = on
+            if status.hasPrefix("BYPASS") { status = on ? "BYPASS is on (the unit passes the sound through)." : "BYPASS is off." }
+            return
+        }
+        // the rest of the system data that follows the six settings: not used
+        if let d = DT1(m), d.address.bytes[0] == 0, (1...2).contains(d.address.bytes[1]), d.address.bytes[2] == 0 { return }
         if let (bank, n) = Messages.patchNumber(fromReply: m) {
             shownRef = bank == "U" ? .user(n) : .preset(n)
             note("the unit is on \(bank)\(String(format: "%03d", n))")
@@ -317,6 +324,7 @@ public final class EditorModel: ObservableObject {
             onStateChange?()
             if target == .temporary {      // also ask which patch it is, for the display's big number
                 transmit(Messages.readPatchNumber(deviceID: deviceID), purpose: "read current patch number")
+                transmit(Messages.readSystem(deviceID: deviceID), purpose: "read system settings (BYPASS)")
             }
             pending.removeAll(); pendingOrder.removeAll()
             status = "Read \(target): \"\(p.nameLatin1.trimmingCharacters(in: .whitespaces))\""
@@ -955,12 +963,23 @@ public final class EditorModel: ObservableObject {
         }
     }
 
-    /// BYPASS on the panel. The unit's Bypass is a one-byte system setting (booklet Table 1, offset 00 00 02); sending
-    /// it hasn't been tested on the unit yet, so for now the button only says so.
+    /// BYPASS on the panel: the unit's Bypass (system setting 02, sent through `40 00 02`; tested 2026-11-27). The
+    /// light shows what the unit last reported: it's read back after each press and with every READ of the patch.
+    /// (The unit doesn't announce its own BYPASS button, so a press there shows here at the next read.)
     @Published private(set) var bypassOn = false
     func toggleBypass() {
-        status = "BYPASS isn't active yet: switching the unit's bypass over MIDI needs a test on the unit first."
-        note(status)
+        let want = !bypassOn
+        guard transmit(Messages.bypass(want, deviceID: deviceID), purpose: "BYPASS \(want ? "on" : "off")") else {
+            if !sendEnabled { status = "BYPASS needs SEND: flip the rocker to SEND first." }
+            return
+        }
+        status = "BYPASS \(want ? "on" : "off"): checking the unit..."
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.transmit(Messages.readSystem(deviceID: self.deviceID), purpose: "read system settings (BYPASS)")
+            }
+        }
     }
 
     func selectOnUnit() {

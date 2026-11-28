@@ -401,7 +401,7 @@ struct FrontPanel: View {
                 // BYPASS where it is on the unit (level with the EFFECT PARAMETER buttons). Reloading moved to the
                 // knob's push. UTILITY is level with COMMON ... WRITE.
                 PanelButton(title: "BYPASS", lit: model.bypassOn,
-                            help: "Bypass the unit (not active yet: needs a test on the unit)") {
+                            help: "Bypass the unit on or off (needs SEND). Lit = bypassed, as the unit last reported.") {
                     model.toggleBypass()
                 }
                 .padding(.top, FrontPanel.topRowInset)
