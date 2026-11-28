@@ -163,7 +163,6 @@ public struct ContentView: View {
         let algo = Tables.algorithms.indices.contains(p.algorithm) ? Tables.algorithms[p.algorithm] : "?"
         let c1 = p.algorithm == 18
         let editable = !c1 && !model.storeBusy && (!model.editsGoToUnit || model.sendEnabled)
-        let short = [0: "EQ", 1: "Delay", 2: "Reverb", 3: "Modulation", 4: "RSS"]
         return page("COMMON") {
             LabeledContent("Name", value: "\"\(p.nameLatin1.trimmingCharacters(in: .whitespaces))\"")
             HStack(spacing: 8) {
@@ -187,25 +186,12 @@ public struct ContentView: View {
                     LeftNote(text: Algorithms.notAllowedNote(.b) + ".")
                     if c1 { LeftNote(text: "C1: Delay and Modulation combined; fixed here.") }
                 }
-                AlgorithmDiagram(algorithm: p.algorithm, units: p.units)
+                // click a box to choose its effect (replaces the old Effect order row)
+                AlgorithmDiagram(algorithm: p.algorithm, units: p.units,
+                                 onPick: editable && p.units.allSatisfy({ (0...4).contains($0) })
+                                    ? { unit, effector in model.placeEffector(effector, inUnit: unit) } : nil)
             }
             .padding(.vertical, 4)
-            HStack(spacing: 8) {
-                Text("Effect order").frame(width: LabelColumn.width, alignment: .leading)
-                ForEach(0..<5, id: \.self) { unit in
-                    if unit > 0 { Text("→").foregroundStyle(.secondary) }
-                    if editable && p.units.allSatisfy({ (0...4).contains($0) }) {
-                        Picker("", selection: Binding(get: { p.units[unit] },
-                                                      set: { model.placeEffector($0, inUnit: unit) })) {
-                            ForEach(0..<5, id: \.self) { Text(short[$0]!).tag($0) }
-                        }
-                        .labelsHidden().frame(width: 118)
-                        .help("Unit \(unit + 1). Effects swap places if changed.")
-                    } else {
-                        Text(short[p.units[unit]] ?? "?")
-                    }
-                }
-            }
             ForEach(0..<3, id: \.self) { ControlAssignView(assign: $0, patch: p) }
         }
     }
@@ -565,6 +551,10 @@ enum LabelColumn { static let width: CGFloat = 230 }
 struct AlgorithmDiagram: View {
     let algorithm: Int
     let units: [Int]            // effector code in units 1...5
+    /// When set, each effect box is a button: click it to pick the effect for that place (unit index 0-4, effector
+    /// code). The effect that was there moves to the box the picked one came from.
+    var onPick: ((Int, Int) -> Void)? = nil
+    @State private var picking: Int?          // the unit whose menu is open
 
     private static let names = [0: "EQ", 1: "Delay", 2: "Reverb", 3: "Modulation", 4: "RSS"]
     private static let colors: [Int: Color] = [0: .teal, 1: .orange, 2: .purple, 3: .pink, 4: .green]
@@ -606,7 +596,33 @@ struct AlgorithmDiagram: View {
         switch n {
         case .unit(let k):
             let e = units.indices.contains(k - 1) ? units[k - 1] : -1
-            return AnyView(box("\(k)  " + (Self.names[e] ?? "?"), e))
+            guard let onPick else { return AnyView(box(Self.names[e] ?? "?", e)) }
+            return AnyView(
+                Button { picking = k } label: { box((Self.names[e] ?? "?") + "  ▾", e) }
+                    .buttonStyle(.plain)
+                    .help("Choose the effect for this place; the effect already there swaps with it")
+                    .popover(isPresented: Binding(get: { picking == k }, set: { if !$0 { picking = nil } }),
+                             arrowEdge: .bottom) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach([0, 3, 1, 2, 4], id: \.self) { choice in
+                                Button {
+                                    picking = nil
+                                    if choice != e { onPick(k - 1, choice) }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "checkmark").opacity(choice == e ? 1 : 0)
+                                        Circle().fill(Self.colors[choice] ?? .gray).frame(width: 9, height: 9)
+                                        Text(Self.names[choice] ?? "?")
+                                        Spacer(minLength: 0)
+                                    }
+                                    .contentShape(Rectangle())
+                                    .padding(.horizontal, 8).padding(.vertical, 4)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(6).frame(width: 170)
+                    })
         case .parallel(let branches):
             return AnyView(parallel(branches.map { [chain($0)] }))
         }
