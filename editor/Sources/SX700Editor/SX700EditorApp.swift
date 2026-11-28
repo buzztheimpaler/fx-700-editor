@@ -9,7 +9,7 @@ struct SX700EditorApp: App {
 
     var body: some Scene {
         WindowGroup("FX-700 Editor") {
-            ContentView().environmentObject(model)
+            ScaledEditor { ContentView().environmentObject(model) }
         }
         .defaultSize(width: 1180, height: 860)
     }
@@ -33,6 +33,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             w.setFrame(NSRect(x: screen.visibleFrame.midX - size.width / 2, y: screen.visibleFrame.midY - size.height / 2,
                               width: size.width, height: size.height), display: true)
             w.makeKeyAndOrderFront(nil)
+            // `--resize-to WxH` (testing): shrink the window's content while it's open, like Logic's View menu.
+            // (One argument: AppKit takes loose numbers for files to open and then opens no window.)
+            if let i = args.firstIndex(of: "--resize-to"), i + 1 < args.count,
+               case let wh = args[i + 1].split(separator: "x"), wh.count == 2,
+               let rw = Double(wh[0]), let rh = Double(wh[1]) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { w.setContentSize(NSSize(width: rw, height: rh)) }
+            }
         }
     }
 

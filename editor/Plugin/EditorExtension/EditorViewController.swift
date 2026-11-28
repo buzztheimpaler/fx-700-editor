@@ -40,7 +40,7 @@ public final class EditorViewController: AUViewController, AUAudioUnitFactory {
             if let d = au.restoredState { model.restoreProjectState(d, offerPatch: au.restoredOffersPatch); au.restoredState = nil }
             au.cacheState(from: model)
         }
-        let hosting = NSHostingView(rootView: ContentView().environmentObject(model))
+        let hosting = ScaledEditorView(rootView: ContentView().environmentObject(model))
         hosting.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(hosting)
         NSLayoutConstraint.activate([

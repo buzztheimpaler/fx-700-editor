@@ -9,19 +9,12 @@ public struct ContentView: View {
 
     public init() {}
 
-    /// The smallest size the editor lays itself out at; a smaller window (Logic's plugin window below about 66%)
-    /// shows the whole editor scaled down instead of cutting it off.
-    static let minSize = CGSize(width: 760, height: 560)
+    /// The smallest size the editor lays itself out at. A smaller window (Logic's plugin window below about 66%)
+    /// shows it scaled down: see ScaledEditorView.
+    public static let minSize = CGSize(width: 760, height: 560)
 
     public var body: some View {
-        GeometryReader { g in
-            let s = min(1, g.size.width / Self.minSize.width, g.size.height / Self.minSize.height)
-            editor
-                .frame(width: g.size.width / s, height: g.size.height / s)
-                .scaleEffect(s, anchor: .topLeading)
-                .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
-        }
-        .background(Color(white: 0.11))
+        editor.frame(minWidth: Self.minSize.width, minHeight: Self.minSize.height)
     }
 
     private var editor: some View {
@@ -509,6 +502,9 @@ struct ScaleTableView: View {
         VStack(alignment: .leading, spacing: 4) {
             Divider().padding(.vertical, 2)
             Text("Scale Table: semitones added to each note you play").font(.headline)
+            // about 1050 points wide: in a narrower window it scrolls sideways on its own, instead of pushing the
+            // whole page wider than the window (which cut off both edges)
+            ScrollView(.horizontal) {
             Grid(alignment: .center, horizontalSpacing: 3, verticalSpacing: 3) {
                 GridRow {
                     Text("").gridColumnAlignment(.leading)
@@ -535,6 +531,8 @@ struct ScaleTableView: View {
                         .help("Set every note in this row")
                     }
                 }
+            }
+            .padding(.bottom, 4)
             }
             Text("The Harmonist plays this table. Changing Scale, Key or an Interval rewrites that voice's rows."
                  + (fourVoice ? "" : " Rising rows follow a higher note, falling rows a lower one."))
