@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the SX-700 Editor Audio Unit (AUv3): "SX-700 Editor Plugin.app" containing SX700EditorExtension.appex.
+# Builds the FX-700 Editor Audio Unit (AUv3): "FX-700 Editor Plugin.app" containing SX700EditorExtension.appex.
 # The extension compiles the same sources as the standalone app (Sources/SX700Kit + Sources/SX700EditorUI) into
 # one module. Uses Xcode's toolchain without changing the active developer directory; signs ad hoc for this Mac.
 set -euo pipefail
@@ -8,8 +8,17 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 SDK=$(xcrun --sdk macosx --show-sdk-path)
 TARGET="$(uname -m)-apple-macos13.0"
 OUT=build
-APP="$OUT/SX-700 Editor Plugin.app"
+APP="$OUT/FX-700 Editor Plugin.app"
 EXT="$APP/Contents/PlugIns/SX700EditorExtension.appex"
+
+# builds before the FX-700 name were called "SX-700 Editor Plugin.app": unregister and remove that copy, so macOS
+# doesn't find the same plugin twice (same bundle IDs, so Logic projects keep working)
+OLD="$OUT/SX-700 Editor Plugin.app"
+if [ -d "$OLD" ]; then
+  pluginkit -r "$OLD/Contents/PlugIns/SX700EditorExtension.appex" 2>/dev/null || true
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$OLD" 2>/dev/null || true
+  rm -rf "$OLD"
+fi
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$EXT/Contents/MacOS"

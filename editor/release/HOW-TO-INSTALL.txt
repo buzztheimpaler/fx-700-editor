@@ -1,0 +1,33 @@
+FX-700 Editor - unofficial editor for the BOSS SX-700
+=====================================================
+
+BEFORE YOU START: back up your SX-700. This software writes to the hardware
+(live edits, renames, and storing patches with WRITE). Record a Bulk Dump of
+the unit first, so you can always get your patches back.
+
+This app is not signed by Apple (no paid developer account), so macOS will
+warn you the first time you open it. That is expected.
+
+Install
+-------
+1. Drag "FX-700 Editor" and "FX-700 Editor Plugin" onto the Applications folder
+   in this window.
+2. In Applications, double-click "FX-700 Editor Plugin". macOS says it can't
+   verify the app. Click "Done" (not "Move to Trash").
+3. Open System Settings > Privacy & Security. Scroll down to the message
+   about "FX-700 Editor Plugin" and click "Open Anyway". Enter your password,
+   then click "Open Anyway" again.
+4. The plugin app shows "The FX-700 Editor Audio Unit is installed." Quit it.
+5. Do steps 2-3 once for "FX-700 Editor" too if you want the standalone editor.
+6. In Logic Pro, insert it as an Audio FX: Audio Units > FX-700 > FX-700 Editor.
+   If it isn't listed, open Logic Pro > Settings > Plug-in Manager and click
+   "Reset & Rescan Selection".
+
+If macOS still refuses, open Terminal and run (then try step 2 again):
+   xattr -dr com.apple.quarantine "/Applications/FX-700 Editor Plugin.app"
+
+Requires an Apple Silicon Mac with macOS 13 or later, and a MIDI interface
+connected both ways to the SX-700 (MIDI Out to its MIDI In, its MIDI Out to
+your interface).
+
+Full instructions: see README.md on the project's GitHub page.

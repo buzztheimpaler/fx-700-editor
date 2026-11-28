@@ -7,10 +7,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 120),
                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = "SX-700 Editor plugin"
+        window.title = "FX-700 Editor plugin"
         let label = NSTextField(wrappingLabelWithString:
-            "The SX-700 Editor Audio Unit is installed. In Logic, find it under Audio Units > SX-700 Editor > "
-            + "SX-700 Editor. You can quit this app.")
+            "The FX-700 Editor Audio Unit is installed. In Logic, find it under Audio Units > FX-700 > "
+            + "FX-700 Editor. You can quit this app.")
         label.frame = NSRect(x: 20, y: 20, width: 420, height: 80)
         window.contentView?.addSubview(label)
         window.center()

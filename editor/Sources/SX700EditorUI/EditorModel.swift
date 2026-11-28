@@ -126,7 +126,7 @@ public final class EditorModel: ObservableObject {
             guard sendEnabled != oldValue else { return }
             if sendEnabled && !acquireOwnership() {
                 sendEnabled = false
-                status = "Another SX-700 Editor window is already in SEND. This one stays in READ."
+                status = "Another FX-700 Editor window is already in SEND. This one stays in READ."
                 note(status)
             } else if !sendEnabled {
                 pending.removeAll(); pendingOrder.removeAll()     // nothing half-sent keeps going out in READ

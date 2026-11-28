@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
-	<key>CFBundleDisplayName</key><string>SX-700 Editor</string>
+	<key>CFBundleDisplayName</key><string>FX-700 Editor</string>
 	<key>CFBundleExecutable</key><string>SX700EditorExtension</string>
 	<key>CFBundleIdentifier</key><string>local.sx700editor.pluginapp.auextension</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleName</key><string>SX700EditorExtension</string>
 	<key>CFBundlePackageType</key><string>XPC!</string>
-	<key>CFBundleShortVersionString</key><string>1.0</string>
+	<key>CFBundleShortVersionString</key><string>0.1.0</string>
 	<key>CFBundleVersion</key><string>1</string>
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>NSExtension</key>
@@ -19,9 +19,9 @@
 			<key>AudioComponents</key>
 			<array>
 				<dict>
-					<key>description</key><string>SX-700 Editor</string>
+					<key>description</key><string>FX-700 Editor (unofficial editor for the BOSS SX-700)</string>
 					<key>manufacturer</key><string>SX7E</string>
-					<key>name</key><string>SX-700 Editor: SX-700 Editor</string>
+					<key>name</key><string>FX-700: FX-700 Editor</string>
 					<key>sandboxSafe</key><true/>
 					<key>subtype</key><string>sxed</string>
 					<key>tags</key><array><string>Effects</string></array>

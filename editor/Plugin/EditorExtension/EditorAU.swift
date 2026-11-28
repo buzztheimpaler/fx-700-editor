@@ -2,7 +2,7 @@ import AudioToolbox
 import AVFAudio
 import Foundation
 
-/// SX-700 Editor as an Audio Unit: an audio effect that passes audio through untouched, with zero latency and no
+/// FX-700 Editor (for the SX-700) as an Audio Unit: an audio effect that passes audio through untouched, with zero latency and no
 /// tail. The editor (EditorModel) belongs to the Audio Unit, not to its window, so closing the window never
 /// interrupts a read or a store. The Logic project keeps its settings (ports, device ID); a setting saved from the plugin
 /// window's settings menu also keeps the patch shown, and loading that setting offers the patch (never sends it).

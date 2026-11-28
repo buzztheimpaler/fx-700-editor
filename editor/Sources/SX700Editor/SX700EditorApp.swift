@@ -8,7 +8,7 @@ struct SX700EditorApp: App {
     @StateObject private var model = EditorModel(host: .standalone)
 
     var body: some Scene {
-        WindowGroup("SX-700 Editor") {
+        WindowGroup("FX-700 Editor") {
             ContentView().environmentObject(model)
         }
         .defaultSize(width: 1180, height: 860)

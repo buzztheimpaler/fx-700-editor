@@ -6,3 +6,16 @@ editor/Plugin/build/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Private: kept on this Mac only, never published
+backups/
+logs/
+Reference/
+docs/display-reference/
+docs/screenshots/
+*.pdf
+*.syx
+*.bundle
+
+# Release builds
+dist/
