@@ -944,6 +944,8 @@ public final class EditorModel: ObservableObject {
     /// The NUMBER/VALUE knob's push (ENTER): reloads the patch shown when the number is the patch now playing,
     /// otherwise selects the number on the unit (and reads it).
     func knobPush() {
+        // pushing the knob while typing on the display is the same as Return (selects the number / renames)
+        if lcdEntry != nil { _ = lcdKey(.enter); return }
         let ref: Writes.PatchRef = selectIsPreset ? .preset(selectNumber) : .user(selectNumber)
         if editsGoToUnit, shownRef == ref {
             status = "Reloading \(selectLabel) from the unit..."
@@ -962,6 +964,8 @@ public final class EditorModel: ObservableObject {
     }
 
     func selectOnUnit() {
+        // SELECT while typing a number on the display: the same as Return
+        if case .number = lcdEntry { _ = lcdKey(.enter); return }
         pendingSelectRef = nil
         let ref: Writes.PatchRef = selectIsPreset ? .preset(selectNumber) : .user(selectNumber)
         guard let msg = try? Writes.selectPatch(ref, deviceID: deviceID) else { return }
