@@ -15,12 +15,18 @@ BIN="$(swift build -c release --show-bin-path)/SX700Editor"
 APP="$STAGE/FX-700 Editor.app"
 mkdir -p "$APP/Contents/MacOS"
 cp "$BIN" "$APP/Contents/MacOS/FX-700 Editor"
+strip -S -x "$APP/Contents/MacOS/FX-700 Editor"      # drop debug symbols (they hold this Mac's build paths)
 sed "s/__VERSION__/$VERSION/g" release/App-Info.plist > "$APP/Contents/Info.plist"
 codesign --force --sign - --timestamp=none "$APP"
 
 echo "== Logic plugin"
 Plugin/build_editor.sh
-ditto "Plugin/build/FX-700 Editor Plugin.app" "$STAGE/FX-700 Editor Plugin.app"
+PAPP="$STAGE/FX-700 Editor Plugin.app"
+ditto "Plugin/build/FX-700 Editor Plugin.app" "$PAPP"
+PEXT="$PAPP/Contents/PlugIns/SX700EditorExtension.appex"
+strip -S -x "$PEXT/Contents/MacOS/"* "$PAPP/Contents/MacOS/"*
+codesign --force --sign - --entitlements Plugin/editor.entitlements --timestamp=none "$PEXT"
+codesign --force --sign - --entitlements Plugin/sandbox.entitlements --timestamp=none "$PAPP"
 
 echo "== disk image"
 ln -s /Applications "$STAGE/Applications"
