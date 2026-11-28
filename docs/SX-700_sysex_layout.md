@@ -324,6 +324,11 @@ unit ignores it. Nothing is stored; re-selecting the patch on the unit restores 
 The unit's display kept the old name until the owner moved to another screen and back (LEVEL, then EXIT); then it
 showed "RSx". As elsewhere, the unit only redraws a screen when it's entered.
 
+**Renames from the plugin's LCD (2026-11-27, U002).** Four renames in a row ("help", " snarf", " sham", "smell"),
+each a whole-patch load as above. A read afterwards gave "smell", so every load landed, including a character typed
+in the first cell (under the bank letter). The unit's screen meanwhile showed "sham": **it runs one rename behind**,
+apparently drawing the name it held when the next load arrived. Moving to another screen and back shows the real name.
+
 **The unit plays from a patch loaded this way (2026-11-26, owner's OK).** Same method with only the reverb time
 changed, 2.70 → 8.00 s (`logs/pending_name_bulk-eob_20261126-131410.txt`, SHA-256 `247f2ac2…`). The read afterwards
 (`backups/SX-700_rq1_temporary_size588_20261126-131625.syx`) shows RevTm 800 and nothing else changed, and the owner

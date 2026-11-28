@@ -69,6 +69,10 @@ struct LCDView: View {
     var dot: CGFloat = 3.6
     /// A click on the display: line (0 or 1) and character cell (0-15), or nil between/outside the cells.
     var onTap: ((Int, Int)?) -> Void = { _ in }
+    /// A drag that started on a cell: how far up (points) it has gone so far, then the end.
+    var onDrag: ((Int, Int)?, CGFloat) -> Void = { _, _ in }
+    var onDragEnd: ((Int, Int)?) -> Void = { _ in }
+    @State private var dragging = false
 
     private func cell(at p: CGPoint) -> (Int, Int)? {
         guard p.x >= pad, p.y >= pad else { return nil }
@@ -121,7 +125,16 @@ struct LCDView: View {
         }
         .frame(width: size.width, height: size.height)
         .contentShape(Rectangle())
-        .gesture(SpatialTapGesture().onEnded { v in onTap(cell(at: v.location)) })
+        // one gesture for both: a press that hardly moves is a click, anything more is a drag
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { v in
+                if !dragging && hypot(v.translation.width, v.translation.height) > 3 { dragging = true }
+                if dragging { onDrag(cell(at: v.startLocation), -v.translation.height) }
+            }
+            .onEnded { v in
+                if dragging { onDragEnd(cell(at: v.startLocation)) } else { onTap(cell(at: v.startLocation)) }
+                dragging = false
+            })
     }
 }
 
@@ -175,6 +188,8 @@ struct LCDBezel: View {
     let screen: LCDScreen
     var dot: CGFloat = 3.6
     var onTap: ((Int, Int)?) -> Void = { _ in }
+    var onDrag: ((Int, Int)?, CGFloat) -> Void = { _, _ in }
+    var onDragEnd: ((Int, Int)?) -> Void = { _ in }
 
     /// The bezel's outside width for a dot size (the display plus its padding).
     static func width(dot: CGFloat) -> CGFloat {
@@ -182,7 +197,7 @@ struct LCDBezel: View {
     }
 
     var body: some View {
-        LCDView(screen: screen, dot: dot, onTap: onTap)
+        LCDView(screen: screen, dot: dot, onTap: onTap, onDrag: onDrag, onDragEnd: onDragEnd)
             .padding(dot * 2.2)
             .background(
                 RoundedRectangle(cornerRadius: 3)

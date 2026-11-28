@@ -267,6 +267,7 @@ public final class EditorModel: ObservableObject {
                     : "Only part of the reply arrived within 3 s (\(a.received) of \(Messages.patchSize) bytes). Try again."
                 self.note(self.status)
                 self.assembler = nil
+                self.selectingRef = nil
                 if self.readCompletion != nil {
                     self.readCompletion = nil
                     if self.storeBusy {          // (a browsing read has nothing to stop)
@@ -304,11 +305,15 @@ public final class EditorModel: ObservableObject {
             }
             patch = p
             source = .unit(target)
+            if target == .temporary, let ref = pendingSelectRef {      // just selected: unedited, so remember its name
+                browseNames[Self.key(ref)] = (p.algorithm, Self.nameBytes(p))
+            }
             switch target {
             case .user(let n): shownRef = .user(n)
             case .temporary: shownRef = pendingSelectRef
             }
             pendingSelectRef = nil
+            selectingRef = nil
             onStateChange?()
             if target == .temporary {      // also ask which patch it is, for the display's big number
                 transmit(Messages.readPatchNumber(deviceID: deviceID), purpose: "read current patch number")
@@ -674,12 +679,10 @@ public final class EditorModel: ObservableObject {
 
     private func baseLCD(nameVisible: Bool) -> LCDScreen {
         if isBrowsing {
-            let ref = knobRef
-            let info = browseInfo(ref)
-            let algo = info.flatMap { Tables.algorithms.indices.contains($0.algorithm) ? Tables.algorithms[$0.algorithm] : nil }
-            let name = info?.name ?? Array(" PUSH TO SELECT ".utf8)
-            return .patchScreen(bank: selectIsPreset ? "P" : "U", number: selectNumber, algorithm: algo,
-                                nameBytes: nameVisible ? name : Array(repeating: 0x20, count: 16))
+            return otherPatchScreen(knobRef, nameVisible: nameVisible, unknownName: " PUSH TO SELECT ")
+        }
+        if let sel = selectingRef, sel == knobRef, sel != shownRef {     // selected, its read on the way: steady
+            return otherPatchScreen(sel, nameVisible: true, unknownName: "                ")
         }
         guard let p = patch else { return .text(" SX-700  EDITOR", sendEnabled ? "      SEND" : "      READ") }
         var bank: Character?, number: Int?
@@ -847,21 +850,53 @@ public final class EditorModel: ObservableObject {
 
     /// The patch the knob points at.
     var knobRef: Writes.PatchRef { selectIsPreset ? .preset(selectNumber) : .user(selectNumber) }
-    /// The knob points at a different patch from the one shown.
-    var isBrowsing: Bool { shownRef != nil && knobRef != shownRef }
+    /// The knob points at a different patch from the one shown, and it hasn't been selected yet.
+    var isBrowsing: Bool { shownRef != nil && knobRef != shownRef && knobRef != selectingRef }
+    /// A patch just selected (pushed / Return / drag released) whose read hasn't arrived yet: the display shows it
+    /// steady, not blinking.
+    @Published private(set) var selectingRef: Writes.PatchRef? { didSet { updateBlink() } }
     /// The unit blinks the name row 98 times a minute (counted by the owner), on and off equally.
     static let blinkHalfPeriod: TimeInterval = 60.0 / 98.0 / 2
 
-    /// Names and algorithms of stored User patches, read while browsing (the unit can't be asked for Preset ones).
-    private var browseNames: [Int: (algorithm: Int, name: [UInt8])] = [:]
+    /// Names and algorithms of patches seen so far: stored User patches read while browsing, and any patch (Preset
+    /// too) right after it was selected. Keyed "U8", "P2".
+    private var browseNames: [String: (algorithm: Int, name: [UInt8])] = [:]
     private var browseWork: DispatchWorkItem?
+    private static func key(_ ref: Writes.PatchRef) -> String {
+        switch ref { case .user(let n): return "U\(n)"; case .preset(let n): return "P\(n)" }
+    }
+    private static func nameBytes(_ p: Patch) -> [UInt8] { stride(from: 0, to: 0x20, by: 2).map { UInt8(p.byte($0)) } }
 
     private func browseInfo(_ ref: Writes.PatchRef) -> (algorithm: Int, name: [UInt8])? {
-        guard case .user(let n) = ref else { return nil }
-        if case .dumpFile = source, let p = dump?.patch(n) {
-            return (p.algorithm, stride(from: 0, to: 0x20, by: 2).map { UInt8(p.byte($0)) })
+        if case .user(let n) = ref, case .dumpFile = source, let p = dump?.patch(n) {
+            return (p.algorithm, Self.nameBytes(p))
         }
-        return browseNames[n]
+        return browseNames[Self.key(ref)]
+    }
+
+    /// The display for a patch that isn't the one shown: its number, and its name and algorithm when known.
+    private func otherPatchScreen(_ ref: Writes.PatchRef, nameVisible: Bool, unknownName: String) -> LCDScreen {
+        let info = browseInfo(ref)
+        let algo = info.flatMap { Tables.algorithms.indices.contains($0.algorithm) ? Tables.algorithms[$0.algorithm] : nil }
+        let name = info?.name ?? Array(unknownName.utf8)
+        var bank: Character = "U", number = 0
+        switch ref { case .user(let n): number = n; case .preset(let n): bank = "P"; number = n }
+        return .patchScreen(bank: bank, number: number, algorithm: algo,
+                            nameBytes: nameVisible ? name : Array(repeating: 0x20, count: 16))
+    }
+
+    // Dragging the display's number up or down (like turning the knob); letting go selects, like pushing it.
+    private var dragBase: Int?
+    func dragNumber(by up: CGFloat) {
+        if lcdEntry != nil { lcdEntry = nil }
+        if dragBase == nil { dragBase = selectNumber }
+        let n = min(max(dragBase! + Int((up / 6).rounded(.towardZero)), 1), 128)     // one patch per 6 points
+        if n != selectNumber { selectNumber = n }
+    }
+    func endNumberDrag() {
+        guard dragBase != nil else { return }
+        dragBase = nil
+        if knobRef != shownRef { knobPush() }
     }
 
     /// After the knob stops on a User patch whose name isn't known, read that stored patch (RQ1, read only) for its
@@ -895,7 +930,7 @@ public final class EditorModel: ObservableObject {
                 else { return }
                 self.read(.user(n)) { [weak self] p in
                     guard let self else { return }
-                    self.browseNames[n] = (p.algorithm, stride(from: 0, to: 0x20, by: 2).map { UInt8(p.byte($0)) })
+                    self.browseNames[Self.key(.user(n))] = (p.algorithm, Self.nameBytes(p))
                     self.objectWillChange.send()
                     self.status = self.isBrowsing ? "\(self.selectLabel): push the knob to select it." : self.status
                 }
@@ -931,6 +966,7 @@ public final class EditorModel: ObservableObject {
         let ref: Writes.PatchRef = selectIsPreset ? .preset(selectNumber) : .user(selectNumber)
         guard let msg = try? Writes.selectPatch(ref, deviceID: deviceID) else { return }
         guard transmitWrite(msg, purpose: "select \(selectLabel)") else { return }
+        selectingRef = ref          // the display stops blinking: the patch is chosen, its read is on the way
         status = "Selected \(selectLabel); reading it..."
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
             MainActor.assumeIsolated {
@@ -944,7 +980,7 @@ public final class EditorModel: ObservableObject {
     func beginStore() {
         guard let p = patch else { note("no patch to store"); return }
         let n = storeSlot
-        browseNames[n] = nil            // its name may change
+        browseNames[Self.key(.user(n))] = nil            // its name may change
         guard let msgs = try? Writes.storePatch(p, toUser: n, deviceID: deviceID),
               let rq1 = try? Messages.readPatch(.user(n), deviceID: deviceID) else { return }
         guard sendEnabled else {

@@ -322,17 +322,25 @@ struct FrontPanel: View {
             VStack(alignment: .leading, spacing: FrontPanel.titleGap) {
                 // while the knob points at another patch the name row blinks until the knob is pushed, as on the unit.
                 // Click the number to type a patch number, or the name row to rename.
-                LCDBezel(screen: model.lcd(blinkOn: model.blinkOn), dot: 3.8) { cell in
-                    switch cell {
-                    case (0, 0...6)?: model.beginNumberEntry()
-                    case (1, let col)?: model.beginNameEntry(cursor: col)
-                    default: model.cancelLCDEntry()
-                    }
-                }
+                LCDBezel(screen: model.lcd(blinkOn: model.blinkOn), dot: 3.8,
+                         onTap: { cell in
+                             switch cell {
+                             case (0, 0...6)?: model.beginNumberEntry()
+                             case (1, let col)?: model.beginNameEntry(cursor: col)
+                             default: model.cancelLCDEntry()
+                             }
+                         },
+                         // drag the number up or down like the knob; letting go selects it, like pushing the knob
+                         onDrag: { start, up in
+                             if case (0, 0...6)? = start { model.dragNumber(by: up) }
+                         },
+                         onDragEnd: { start in
+                             if case (0, 0...6)? = start { model.endNumberDrag() }
+                         })
                 .background(LCDKeyCatcher(active: model.lcdEntry != nil,
                                           onKey: { model.lcdKey($0) },
                                           onResign: { model.cancelLCDEntry() }))
-                .help("Click the patch number to type one (Return selects it). Click the name to rename the patch.")
+                .help("Click the patch number to type one (Return selects it), or drag it up or down (letting go selects it). Click the name to rename the patch.")
                 // the title spans the bezel exactly, left edge to right edge
                 PanelTitle(width: LCDBezel.width(dot: 3.8))
             }
