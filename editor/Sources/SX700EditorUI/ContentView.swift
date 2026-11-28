@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 #if canImport(SX700Kit)
 import SX700Kit
@@ -550,30 +551,32 @@ enum LabelColumn { static let width: CGFloat = 230 }
 
 /// The algorithm's wiring, as in the manual (pp. 24-26): input, the five units by number with the effect each holds,
 /// side-by-side branches, output.
-/// One choice in an effect box's menu: highlighted while the mouse is over it, like a menu item.
-struct EffectChoiceRow: View {
-    let name: String
-    let color: Color
-    let current: Bool
-    let action: () -> Void
-    @State private var hovering = false
+/// The effect choices for one box of the algorithm drawing, as a real Mac menu shown at the mouse (a coloured dot
+/// per effect, a checkmark on the current one).
+@MainActor enum EffectMenu {
+    private final class Target: NSObject {
+        let pick: (Int) -> Void
+        init(_ pick: @escaping (Int) -> Void) { self.pick = pick }
+        @objc func chosen(_ item: NSMenuItem) { pick(item.tag) }
+    }
+    private static var target: Target?          // kept alive while the menu is open
 
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: "checkmark").opacity(current ? 1 : 0)
-                Circle().fill(color).frame(width: 9, height: 9)
-                    .overlay(Circle().stroke(Color.white.opacity(hovering ? 0.9 : 0), lineWidth: 1))
-                Text(name)
-                Spacer(minLength: 0)
+    static func show(current: Int, choices: [(Int, String, NSColor)], pick: @escaping (Int) -> Void) {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let t = Target(pick)
+        target = t
+        for (code, name, color) in choices {
+            let item = NSMenuItem(title: name, action: #selector(Target.chosen(_:)), keyEquivalent: "")
+            item.target = t
+            item.tag = code
+            item.state = code == current ? .on : .off
+            item.image = NSImage(size: NSSize(width: 10, height: 10), flipped: false) { r in
+                color.setFill(); NSBezierPath(ovalIn: r.insetBy(dx: 1, dy: 1)).fill(); return true
             }
-            .foregroundStyle(hovering ? Color.white : Color.primary)
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(hovering ? Color.accentColor : Color.clear, in: RoundedRectangle(cornerRadius: 4))
-            .contentShape(Rectangle())
+            menu.addItem(item)
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        menu.popUp(positioning: menu.item(withTag: current), at: NSEvent.mouseLocation, in: nil)
     }
 }
 
@@ -583,7 +586,6 @@ struct AlgorithmDiagram: View {
     /// When set, each effect box is a button: click it to pick the effect for that place (unit index 0-4, effector
     /// code). The effect that was there moves to the box the picked one came from.
     var onPick: ((Int, Int) -> Void)? = nil
-    @State private var picking: Int?          // the unit whose menu is open
 
     private static let names = [0: "EQ", 1: "Delay", 2: "Reverb", 3: "Modulation", 4: "RSS"]
     private static let colors: [Int: Color] = [0: .teal, 1: .orange, 2: .purple, 3: .pink, 4: .green]
@@ -627,22 +629,14 @@ struct AlgorithmDiagram: View {
             let e = units.indices.contains(k - 1) ? units[k - 1] : -1
             guard let onPick else { return AnyView(box(Self.names[e] ?? "?", e)) }
             return AnyView(
-                Button { picking = k } label: { box(Self.names[e] ?? "?", e, menu: true) }
+                Button {
+                    // a real Mac menu at the mouse: it highlights the choice under the pointer at once
+                    EffectMenu.show(current: e, choices: [0, 3, 1, 2, 4].map {
+                        ($0, Self.names[$0] ?? "?", NSColor(Self.colors[$0] ?? .gray))
+                    }) { choice in if choice != e { onPick(k - 1, choice) } }
+                } label: { box(Self.names[e] ?? "?", e, menu: true) }
                     .buttonStyle(.plain)
-                    .help("Choose the effect for this place; the effect already there swaps with it")
-                    .popover(isPresented: Binding(get: { picking == k }, set: { if !$0 { picking = nil } }),
-                             arrowEdge: .bottom) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            ForEach([0, 3, 1, 2, 4], id: \.self) { choice in
-                                EffectChoiceRow(name: Self.names[choice] ?? "?", color: Self.colors[choice] ?? .gray,
-                                                current: choice == e) {
-                                    picking = nil
-                                    if choice != e { onPick(k - 1, choice) }
-                                }
-                            }
-                        }
-                        .padding(6).frame(width: 170)
-                    })
+                    .help("Choose the effect for this place; the effect already there swaps with it"))
         case .parallel(let branches):
             return AnyView(parallel(branches.map { [chain($0)] }))
         }

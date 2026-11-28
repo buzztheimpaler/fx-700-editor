@@ -969,8 +969,11 @@ public final class EditorModel: ObservableObject {
     private var blinkTimer: Timer?
 
     /// Run the blink while browsing; stop it (name shown) otherwise.
-    private func updateBlink() {
+    /// `restart`: the knob (or a drag) just moved: start the blink over with the name showing, so it only begins to
+    /// blink once the knob rests for a beat, as on the unit (fast turning shows every name steadily).
+    private func updateBlink(restart: Bool = false) {
         if isBrowsing || lcdEntry != nil {
+            if restart { blinkTimer?.invalidate(); blinkTimer = nil }
             guard blinkTimer == nil else { return }
             blinkOn = true
             let t = Timer(timeInterval: Self.blinkHalfPeriod, repeats: true) { [weak self] _ in
@@ -985,7 +988,7 @@ public final class EditorModel: ObservableObject {
     }
 
     private func knobMoved() {
-        updateBlink()
+        updateBlink(restart: true)
         browseWork?.cancel()
         guard isBrowsing, case .user(let n) = knobRef, browseInfo(knobRef) == nil, case .unit = source else { return }
         let work = DispatchWorkItem { [weak self] in
