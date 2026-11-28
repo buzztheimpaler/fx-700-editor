@@ -263,14 +263,23 @@ struct FrontPanel: View {
     static let topRowInset: CGFloat = 24
     @EnvironmentObject var model: EditorModel
     @State private var showWrite = false
-    @State private var showName = false
-    @State private var nameDraft = ""
 
     var body: some View {
         HStack(alignment: .top, spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
-                // while the knob points at another patch the name row blinks until the knob is pushed, as on the unit
-                LCDBezel(screen: model.lcd(nameVisible: model.blinkOn), dot: 3.8)
+                // while the knob points at another patch the name row blinks until the knob is pushed, as on the unit.
+                // Click the number to type a patch number, or the name row to rename.
+                LCDBezel(screen: model.lcd(blinkOn: model.blinkOn), dot: 3.8) { cell in
+                    switch cell {
+                    case (0, 0...6)?: model.beginNumberEntry()
+                    case (1, let col)?: model.beginNameEntry(cursor: col)
+                    default: model.cancelLCDEntry()
+                    }
+                }
+                .background(LCDKeyCatcher(active: model.lcdEntry != nil,
+                                          onKey: { model.lcdKey($0) },
+                                          onResign: { model.cancelLCDEntry() }))
+                .help("Click the patch number to type one (Return selects it). Click the name to rename the patch.")
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("SX-700").font(.system(size: 17, weight: .black).width(.expanded))
                     Text("STUDIO EFFECTS EDITOR").font(.system(size: 10.5, weight: .heavy).width(.expanded))
@@ -343,12 +352,10 @@ struct FrontPanel: View {
                 }
                 PanelButton(title: "LEVEL", glow: model.page == "LEVEL", help: "Output levels (green = shown)") { model.page = "LEVEL" }
                 PanelButton(title: "NAME", enabled: model.patch != nil && !model.editsLocked,
-                            help: "Rename the patch (16 characters). In SEND it goes to the unit's playing patch; WRITE stores it.") {
-                    // keep leading spaces (factory names start with one); only the padding at the end is dropped
-                    nameDraft = String((model.patch?.nameLatin1 ?? "").reversed().drop(while: { $0 == " " }).reversed())
-                    showName = true
+                            help: "Rename the patch on the display (16 characters, Return renames). In SEND it goes to "
+                                  + "the unit's playing patch; WRITE stores it.") {
+                    model.beginNameEntry()
                 }
-                .popover(isPresented: $showName, arrowEdge: .bottom) { namePopover }
                 PanelButton(title: "EXIT", help: "Close the parameter page") { model.page = "" }
                 PanelButton(title: "WRITE", enabled: model.patch != nil && !model.storeBusy,
                             help: "Store the patch in the editor into a User slot (backed up first, you confirm)") {
@@ -358,30 +365,6 @@ struct FrontPanel: View {
             }
             .padding(.leading, 34)
         }
-    }
-
-    private var namePopover: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Patch name").font(.headline)
-            TextField("Name", text: $nameDraft)
-                .font(.body.monospaced())
-                .frame(width: 200)
-                .onChange(of: nameDraft) { t in
-                    let clean = String(t.filter(Messages.isNameCharacter).prefix(16))
-                    if clean != t { nameDraft = clean }
-                }
-                .onSubmit { model.setName(nameDraft); showName = false }
-            HStack {
-                Text("\(nameDraft.count)/16").font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button("Cancel") { showName = false }
-                Button("Rename") { model.setName(nameDraft); showName = false }.keyboardShortcut(.defaultAction)
-            }
-            Text(model.editsGoToUnit ? "In SEND the renamed patch goes to the unit (the playing patch, not stored). WRITE stores it."
-                                     : "Changes the name in the editor's copy. WRITE stores it on the unit.")
-                .font(.caption).foregroundStyle(.secondary).frame(width: 240, alignment: .leading)
-        }
-        .padding(14)
     }
 
     private var writePopover: some View {
@@ -430,7 +413,9 @@ struct FrontPanel: View {
             VStack(alignment: .center, spacing: 6) {
                 BankSwitch(isPreset: $model.selectIsPreset)
             }
-            .padding(.top, 10)
+            // level with the BYPASS button: its label line (12) + gap (3) under the top-row inset, centred on the
+            // 15-high button
+            .padding(.top, FrontPanel.topRowInset + 15 - 1)
             .frame(height: FrontPanel.secondRowY, alignment: .top)
             PanelButton(title: "SELECT", help: "Select this patch on the unit, then read it into the editor "
                         + "(same as pushing the knob)") {

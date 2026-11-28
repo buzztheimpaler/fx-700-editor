@@ -30,6 +30,28 @@ struct LCDScreen: Equatable {
         return LCDScreen(cells: line1 + line2)
     }
 
+    /// Typing on the display: the bank letter, and the big 3-digit number (missing digits blank).
+    mutating func setBank(_ bank: Character) {
+        if let g = LCDFont.bankLetters[bank] { cells[0] = g }
+    }
+    mutating func setBigDigits(_ digits: [Character]) {
+        for i in 0..<3 {
+            if i < digits.count, let rows = LCDFont.bigDigits[digits[i]] {
+                cells[1 + 2 * i] = rows.map { String($0.prefix(5)) }
+                cells[2 + 2 * i] = rows.map { String($0.suffix(5)) }
+            } else {
+                cells[1 + 2 * i] = Self.blankCell; cells[2 + 2 * i] = Self.blankCell
+            }
+        }
+    }
+    /// The name row from characters, with an underline cursor drawn in place of one cell.
+    mutating func setLine2(_ chars: [Character], cursorShownAt: Int?) {
+        for i in 0..<16 {
+            let c: Character = i == cursorShownAt ? "_" : (i < chars.count ? chars[i] : " ")
+            cells[16 + i] = LCDFont.glyph(c)
+        }
+    }
+
     /// Two lines of plain text, 16 characters each.
     static func text(_ l1: String, _ l2: String) -> LCDScreen {
         func line(_ s: String) -> [LCDFont.Glyph] {
@@ -45,6 +67,14 @@ struct LCDView: View {
     let screen: LCDScreen
     /// Size of one dot in points; everything else scales from it.
     var dot: CGFloat = 3.6
+    /// A click on the display: line (0 or 1) and character cell (0-15), or nil between/outside the cells.
+    var onTap: ((Int, Int)?) -> Void = { _ in }
+
+    private func cell(at p: CGPoint) -> (Int, Int)? {
+        guard p.x >= pad, p.y >= pad else { return nil }
+        let col = Int((p.x - pad) / (cellW + cellGap)), row = Int((p.y - pad) / (cellH + lineGap))
+        return (0..<16).contains(col) && (0..<2).contains(row) ? (row, col) : nil
+    }
 
     private var gap: CGFloat { dot * 0.18 }            // dark line between dots
     private var pitch: CGFloat { dot + gap }
@@ -90,6 +120,53 @@ struct LCDView: View {
             ctx.fill(litPath, with: .color(Self.lit))
         }
         .frame(width: size.width, height: size.height)
+        .contentShape(Rectangle())
+        .gesture(SpatialTapGesture().onEnded { v in onTap(cell(at: v.location)) })
+    }
+}
+
+/// Takes the keyboard while the display is being typed on (patch number or name), and hands each key to `onKey`.
+/// Clicks pass through it. Losing the keyboard (a click in a text field elsewhere) calls `onResign`.
+struct LCDKeyCatcher: NSViewRepresentable {
+    let active: Bool
+    let onKey: (EditorModel.LCDKey) -> Bool
+    let onResign: () -> Void
+
+    func makeNSView(context: Context) -> CatcherView { CatcherView() }
+    func updateNSView(_ v: CatcherView, context: Context) {
+        v.onKey = onKey; v.onResign = onResign; v.active = active
+        DispatchQueue.main.async {
+            guard let w = v.window else { return }
+            if active, w.firstResponder !== v { w.makeFirstResponder(v) }
+            if !active, w.firstResponder === v { w.makeFirstResponder(nil) }
+        }
+    }
+
+    final class CatcherView: NSView {
+        var onKey: ((EditorModel.LCDKey) -> Bool)?
+        var onResign: (() -> Void)?
+        var active = false
+        override var acceptsFirstResponder: Bool { active }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func keyDown(with e: NSEvent) {
+            let key: EditorModel.LCDKey?
+            switch e.keyCode {
+            case 36, 76: key = .enter
+            case 53: key = .escape
+            case 51: key = .backspace
+            case 117: key = .forwardDelete
+            case 123: key = .left
+            case 124: key = .right
+            default: key = e.characters.map { .text($0) }
+            }
+            if let key, onKey?(key) == true { return }
+            super.keyDown(with: e)
+        }
+        override func resignFirstResponder() -> Bool {
+            let ok = super.resignFirstResponder()
+            if ok && active { DispatchQueue.main.async { [weak self] in self?.onResign?() } }
+            return ok
+        }
     }
 }
 
@@ -97,9 +174,10 @@ struct LCDView: View {
 struct LCDBezel: View {
     let screen: LCDScreen
     var dot: CGFloat = 3.6
+    var onTap: ((Int, Int)?) -> Void = { _ in }
 
     var body: some View {
-        LCDView(screen: screen, dot: dot)
+        LCDView(screen: screen, dot: dot, onTap: onTap)
             .padding(dot * 2.2)
             .background(
                 RoundedRectangle(cornerRadius: 3)

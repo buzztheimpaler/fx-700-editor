@@ -224,6 +224,12 @@ public final class EditorModel: ObservableObject {
         if let i = args.firstIndex(of: "--browse"), i + 1 < args.count, let n = Int(args[i + 1]), (1...128).contains(n) {
             selectNumber = n
         }
+        // Screenshot hooks: start typing on the display (nothing is sent until Return).
+        if args.contains("--type-number") { beginNumberEntry() }
+        if let i = args.firstIndex(of: "--type-name"), i + 1 < args.count, let c = Int(args[i + 1]) {
+            beginNameEntry(cursor: c)
+            if args.contains("--cursor-phase") { blinkOn = false }
+        }
         // Test hook: show in the log what a store would send. Sending is always off at launch, so this can't write.
         if args.contains("--dry-run-store") {
             precondition(!sendEnabled)
@@ -555,7 +561,118 @@ public final class EditorModel: ObservableObject {
 
     /// What the LCD shows: the unit's main screen for the patch in the editor. While the knob points at another
     /// patch (browsing, as on the unit) it shows that patch, and the name row blinks: `nameVisible` is the blink phase.
-    func lcd(nameVisible: Bool = true) -> LCDScreen {
+    func lcd(blinkOn: Bool = true) -> LCDScreen {
+        var s = baseLCD(nameVisible: lcdEntry == nil ? blinkOn : true)
+        switch lcdEntry {
+        case .number(let digits, let preset, _)?:
+            s.setBank(preset ? "P" : "U")
+            s.setBigDigits(blinkOn ? Array(digits) : [])          // the number blinks while it's being typed
+        case .name(let chars, let cursor)?:
+            s.setLine2(chars, cursorShownAt: blinkOn ? nil : cursor)
+        case nil: break
+        }
+        return s
+    }
+
+    // MARK: Typing on the LCD (click the number or the name)
+
+    enum LCDEntry: Equatable {
+        /// `fresh`: nothing typed yet, so the first digit (or Delete) replaces the whole number.
+        case number(digits: String, preset: Bool, fresh: Bool)
+        case name(chars: [Character], cursor: Int)
+    }
+    enum LCDKey: Equatable { case text(String), backspace, forwardDelete, left, right, enter, escape }
+
+    @Published private(set) var lcdEntry: LCDEntry? { didSet { updateBlink() } }
+
+    func beginNumberEntry() {
+        lcdEntry = .number(digits: String(format: "%03d", selectNumber), preset: selectIsPreset, fresh: true)
+        status = "Type the patch number (U or P picks the bank), then Return. Esc cancels."
+    }
+
+    func beginNameEntry(cursor: Int? = nil) {
+        guard let p = patch else { return }
+        guard !editsLocked else { status = "Flip the rocker to SEND to rename the patch playing."; return }
+        let chars = Array(p.nameLatin1.padding(toLength: 16, withPad: " ", startingAt: 0).prefix(16))
+        let end = min(15, (chars.lastIndex(where: { $0 != " " }) ?? -1) + 1)
+        lcdEntry = .name(chars: chars, cursor: cursor.map { min(max($0, 0), 15) } ?? end)
+        status = "Type the name (16 characters, ← → move the cursor), then Return to rename. Esc cancels."
+    }
+
+    func cancelLCDEntry() {
+        guard lcdEntry != nil else { return }
+        lcdEntry = nil
+        status = "Typing on the display cancelled."
+    }
+
+    /// One key while typing on the display. Returns false for keys it doesn't use (they go on to Logic).
+    func lcdKey(_ key: LCDKey) -> Bool {
+        switch lcdEntry {
+        case nil:
+            return false
+        case .number(var digits, var preset, var fresh)?:
+            switch key {
+            case .text(let s):
+                for c in s.uppercased() {
+                    if c == "U" { preset = false }
+                    else if c == "P" { preset = true }
+                    else if c.isASCII, c.isNumber {
+                        if fresh { digits = ""; fresh = false }
+                        if digits.count < 3 { digits.append(c) }
+                    }
+                }
+            case .backspace, .forwardDelete:
+                if fresh || key == .forwardDelete { digits = "" } else if !digits.isEmpty { digits.removeLast() }
+                fresh = false
+            case .enter:
+                guard let n = Int(digits), (1...128).contains(n) else {
+                    status = "Type a number from 1 to 128, then Return."; return true
+                }
+                lcdEntry = nil
+                selectIsPreset = preset
+                selectNumber = n
+                knobPush()                          // the same as turning the knob there and pushing it
+                return true
+            case .escape:
+                cancelLCDEntry(); return true
+            case .left, .right:
+                return true
+            }
+            lcdEntry = .number(digits: digits, preset: preset, fresh: fresh)
+            return true
+        case .name(var chars, var cursor)?:
+            switch key {
+            case .text(let s):
+                for c in s where Messages.isNameCharacter(c) {
+                    chars[cursor] = c
+                    cursor = min(cursor + 1, 15)
+                }
+            case .backspace:
+                if cursor > 0 { cursor -= 1 }
+                chars[cursor] = " "
+            case .forwardDelete:
+                chars[cursor] = " "
+            case .left: cursor = max(cursor - 1, 0)
+            case .right: cursor = min(cursor + 1, 15)
+            case .enter:
+                lcdEntry = nil
+                let text = String(chars)
+                if text != patch?.nameLatin1.padding(toLength: 16, withPad: " ", startingAt: 0) {
+                    // keep leading spaces (factory names start with one); trailing ones are padding
+                    setName(String(text.reversed().drop(while: { $0 == " " }).reversed()))
+                } else {
+                    status = "The name didn't change."
+                }
+                return true
+            case .escape:
+                cancelLCDEntry(); return true
+            }
+            lcdEntry = .name(chars: chars, cursor: cursor)
+            return true
+        }
+    }
+
+    private func baseLCD(nameVisible: Bool) -> LCDScreen {
         if isBrowsing {
             let ref = knobRef
             let info = browseInfo(ref)
@@ -754,7 +871,7 @@ public final class EditorModel: ObservableObject {
 
     /// Run the blink while browsing; stop it (name shown) otherwise.
     private func updateBlink() {
-        if isBrowsing {
+        if isBrowsing || lcdEntry != nil {
             guard blinkTimer == nil else { return }
             blinkOn = true
             let t = Timer(timeInterval: Self.blinkHalfPeriod, repeats: true) { [weak self] _ in
