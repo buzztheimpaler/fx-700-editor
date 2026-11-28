@@ -86,6 +86,23 @@ struct StoreJournal: Codable, Equatable {
     var state: String               // "writing", "mismatch"
 }
 
+/// The knob, the LCD's blink and typing, and the patch being selected: watched only by the front panel, so turning
+/// the knob or the blink redraws the panel and not the page below it (COMMON's menus made that lag).
+@MainActor public final class PanelState: ObservableObject {
+    @Published var selectIsPreset = false
+    @Published var selectNumber = 1
+    @Published var blinkOn = true
+    @Published var lcdEntry: EditorModel.LCDEntry?
+    @Published var selectingRef: Writes.PatchRef?
+    /// Bumped when a patch name has been read (the LCD may show it).
+    @Published var namesVersion = 0
+}
+
+/// The activity log: watched only by the log view, so background reads don't redraw the pages.
+@MainActor public final class LogStore: ObservableObject {
+    @Published var entries: [LogEntry] = []
+}
+
 struct LogEntry: Identifiable {
     let id = UUID()
     let time = Date()
@@ -131,7 +148,7 @@ public final class EditorModel: ObservableObject {
     @Published private(set) var patch: Patch? { didSet { onStateChange?() } }   // keeps the plugin's saved state current
     @Published private(set) var source: PatchSource?
     @Published private(set) var status = "READ. Flip the rocker to read the patch now playing (SEND to edit it live). MIDI ports and dump files are under UTILITY."
-    @Published private(set) var log: [LogEntry] = []
+    var log: [LogEntry] { logStore.entries }
     @Published var dumpPatchNumber = 1 { didSet { showDumpPatch() } }
     @Published private(set) var dumpName: String?
     /// Open sections in the editor. All open by default; `--sections DELAY,EQ` opens only those.
@@ -153,8 +170,16 @@ public final class EditorModel: ObservableObject {
     private var pendingSelectRef: Writes.PatchRef?
 
     // Stage 3: select and store
-    @Published var selectIsPreset = false { didSet { knobMoved() } }
-    @Published var selectNumber = 1 { didSet { knobMoved() } }
+    public let panel = PanelState()
+    public let logStore = LogStore()
+    var selectIsPreset: Bool {
+        get { panel.selectIsPreset }
+        set { panel.selectIsPreset = newValue; knobMoved() }
+    }
+    var selectNumber: Int {
+        get { panel.selectNumber }
+        set { panel.selectNumber = newValue; knobMoved() }
+    }
     @Published var storeSlot = 128
     @Published var pendingStore: PendingStore?
     @Published private(set) var storeBusy = false
@@ -172,6 +197,8 @@ public final class EditorModel: ObservableObject {
     private var assembler: PatchAssembler?
     private var readTarget: ReadTarget?
     private var readTimeout: DispatchWorkItem?
+    /// The read in progress is a background name read, which the patch you're pointing at may interrupt.
+    private var readIsBackground = false
     /// Set for reads that feed the store flow instead of the editor.
     private var readCompletion: ((Patch) -> Void)?
     private var dump: BulkDump?
@@ -260,6 +287,7 @@ public final class EditorModel: ObservableObject {
         assembler = PatchAssembler(base: target.address)
         readTarget = target
         readCompletion = completion
+        readIsBackground = quiet
         if !quiet { status = "Reading \(target)..." }
         readTimeout?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -601,7 +629,10 @@ public final class EditorModel: ObservableObject {
     }
     enum LCDKey: Equatable { case text(String), backspace, forwardDelete, left, right, enter, escape }
 
-    @Published private(set) var lcdEntry: LCDEntry? { didSet { updateBlink() } }
+    private(set) var lcdEntry: LCDEntry? {
+        get { panel.lcdEntry }
+        set { panel.lcdEntry = newValue; updateBlink() }
+    }
 
     func beginNumberEntry() {
         lcdEntry = .number(digits: String(format: "%03d", selectNumber), preset: selectIsPreset, fresh: true)
@@ -882,7 +913,10 @@ public final class EditorModel: ObservableObject {
     var isBrowsing: Bool { shownRef != nil && knobRef != shownRef && knobRef != selectingRef }
     /// A patch just selected (pushed / Return / drag released) whose read hasn't arrived yet: the display shows it
     /// steady, not blinking.
-    @Published private(set) var selectingRef: Writes.PatchRef? { didSet { updateBlink() } }
+    private(set) var selectingRef: Writes.PatchRef? {
+        get { panel.selectingRef }
+        set { panel.selectingRef = newValue; updateBlink() }
+    }
     /// The unit blinks the name row 98 times a minute (counted by the owner), on and off equally.
     static let blinkHalfPeriod: TimeInterval = 60.0 / 98.0 / 2
 
@@ -945,7 +979,7 @@ public final class EditorModel: ObservableObject {
             guard let self else { return }
             self.nameSweepFailures = 0
             self.browseNames[Self.key(.user(n))] = (p.algorithm, Self.nameBytes(p))
-            self.objectWillChange.send()
+            self.panel.namesVersion += 1
         }
     }
 
@@ -965,7 +999,10 @@ public final class EditorModel: ObservableObject {
 
     /// After the knob stops on a User patch whose name isn't known, read that stored patch (RQ1, read only) for its
     /// name and algorithm.
-    @Published private(set) var blinkOn = true
+    private(set) var blinkOn: Bool {
+        get { panel.blinkOn }
+        set { panel.blinkOn = newValue }
+    }
     private var blinkTimer: Timer?
 
     /// Run the blink while browsing; stop it (name shown) otherwise.
@@ -993,12 +1030,15 @@ public final class EditorModel: ObservableObject {
         guard isBrowsing, case .user(let n) = knobRef, browseInfo(knobRef) == nil, case .unit = source else { return }
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, self.isBrowsing, self.knobRef == .user(n), self.assembler == nil, !self.storeBusy
+                // the patch you're pointing at goes first: it may interrupt a background name read (that patch is
+                // simply read again later), but not a read you asked for or a store
+                guard let self, self.isBrowsing, self.knobRef == .user(n), !self.storeBusy,
+                      self.assembler == nil || self.readIsBackground
                 else { return }
                 self.read(.user(n)) { [weak self] p in
                     guard let self else { return }
                     self.browseNames[Self.key(.user(n))] = (p.algorithm, Self.nameBytes(p))
-                    self.objectWillChange.send()
+                    self.panel.namesVersion += 1
                     self.status = self.isBrowsing ? "\(self.selectLabel): push the knob to select it." : self.status
                 }
             }
@@ -1210,8 +1250,8 @@ public final class EditorModel: ObservableObject {
     }
 
     func note(_ s: String) {
-        log.append(LogEntry(text: s))
-        if log.count > 300 { log.removeFirst(log.count - 300) }
+        logStore.entries.append(LogEntry(text: s))
+        if logStore.entries.count > 300 { logStore.entries.removeFirst(logStore.entries.count - 300) }
     }
 
     static func hex(_ b: [UInt8]) -> String { b.map { String(format: "%02X", $0) }.joined(separator: " ") }

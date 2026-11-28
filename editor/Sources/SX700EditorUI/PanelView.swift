@@ -368,6 +368,8 @@ struct FrontPanel: View {
     /// The plate and its two button rows: from the plate's top to the bottom of the second row's buttons.
     static let rowsHeight: CGFloat = secondRowY + Panel.labelLine + 3 + 15
     @EnvironmentObject var model: EditorModel
+    /// Watching this redraws the panel when the knob turns or the LCD blinks (the pages below don't watch it).
+    @EnvironmentObject var panelState: PanelState
     @State private var showWrite = false
     /// Height of the LCD + title column, which sets the panel's height.
     @State private var leftHeight: CGFloat = 0

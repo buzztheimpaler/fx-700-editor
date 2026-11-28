@@ -17,7 +17,12 @@ public struct ContentView: View {
         }
         .frame(minWidth: 760, minHeight: 560)
         .background(Color(white: 0.11))
-        .sheet(isPresented: $model.showUtility) { utility }
+        // the knob / LCD state and the log have their own objects, watched only by the panel and the log view
+        .environmentObject(model.panel)
+        .environmentObject(model.logStore)
+        .sheet(isPresented: $model.showUtility) {
+            utility.environmentObject(model).environmentObject(model.panel).environmentObject(model.logStore)
+        }
         .alert("Store into U\(String(format: "%03d", model.pendingStore?.slot ?? 0))?",
                isPresented: Binding(get: { model.pendingStore != nil }, set: { if !$0 { model.cancelStore() } }),
                presenting: model.pendingStore) { s in
@@ -282,16 +287,7 @@ public struct ContentView: View {
 
     // MARK: Log
 
-    private var logView: some View {
-        ScrollViewReader { proxy in
-            List(model.log) { e in
-                Text(e.text).font(.caption.monospaced()).textSelection(.enabled).id(e.id)
-            }
-            .onChange(of: model.log.count) { _ in
-                if let last = model.log.last { proxy.scrollTo(last.id, anchor: .bottom) }
-            }
-        }
-    }
+    private var logView: some View { LogView() }
 }
 
 struct ParamRow: View {
@@ -680,5 +676,20 @@ struct AlgorithmDiagram: View {
             .padding(.horizontal, 8).frame(height: 28)
             .background((Self.colors[effector] ?? .gray).opacity(0.25), in: RoundedRectangle(cornerRadius: 5))
             .overlay(RoundedRectangle(cornerRadius: 5).stroke((Self.colors[effector] ?? .gray).opacity(0.9), lineWidth: 1.5))
+    }
+}
+
+/// The activity log (UTILITY): the only view that watches the log, so new lines don't redraw anything else.
+struct LogView: View {
+    @EnvironmentObject var logStore: LogStore
+    var body: some View {
+        ScrollViewReader { proxy in
+            List(logStore.entries) { e in
+                Text(e.text).font(.caption.monospaced()).textSelection(.enabled).id(e.id)
+            }
+            .onChange(of: logStore.entries.count) { _ in
+                if let last = logStore.entries.last { proxy.scrollTo(last.id, anchor: .bottom) }
+            }
+        }
     }
 }
