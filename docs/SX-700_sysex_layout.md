@@ -82,6 +82,10 @@ Everything we had proven from the dumps and the display matches the booklet:
 - **Note value 1** (Table 16) is "<" + a 16th-note symbol: shorter than a 1/4 beat. **Confirmed on the U51 display**
   (NoteL and NoteR, 2026-11-25); U51's delays are 100 ms at 120 BPM (1/5 beat). Codes 3, 4, 6 = 1/3, 3/8, 2/3, which we had only inferred.
 - **Preset area:** 128 read-only factory patches at `10 04 00` + `00 10 00` × (N − 1) (p. 2–3).
+  **Readable (tested 2026-11-27, owner's OK):** RQ1 `F0 41 00 7A 11 10 04 00 00 04 4C 1C F7` returned P001 as five DT1
+  at `10 04 00`-`10 08 00` in 0.52 s, byte for byte the same as U1 in the factory-reset backup (" WIDE REVERB").
+  **A shorter read isn't shorter:** asking for 0x20 bytes (the name) at `00 04 00` or `10 04 00` still returned the
+  whole patch (five messages, 0.52 s), so reading names costs as much as reading whole patches (`tools/name_read_test.py`).
 - **Gain scale below −12 dB:** see "Corrections" below.
 
 ### Corrections to this document
