@@ -60,6 +60,13 @@ swift run SX700Editor      # opens the app
 
 ## Where we left off (2026-11-27)
 
+**Public release (2026-11-28):** GitHub repo `buzztheimpaler/fx-700-editor`, **private until Buzz says to make it
+public**; draft Release v0.1.0 with `FX-700-Editor-0.1.0.dmg` (Apple Silicon, ad hoc signed, built by
+`editor/release/make_release.sh 0.1.0`). History was rewritten to drop backups/, logs/, Reference/ (the Roland PDF),
+docs/display-reference/ and docs/screenshots/; the old history is `backups/git-history-before-public-20261128.bundle`.
+App and plugin are now named FX-700 Editor (bundle IDs and AU codes unchanged). Push with
+`git -c 'credential.helper=!gh auth git-credential' push`.
+
 **Start of next session, in order:**
 1. **Try Logic automation in Logic** (built and registered 2026-11-28, auval passes with 16 parameters; nothing
    tried in Logic yet). Open the plugin window once per session (the editor is created with the window, so
