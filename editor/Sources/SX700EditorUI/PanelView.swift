@@ -138,6 +138,8 @@ struct SendRocker: View {
     @Binding var on: Bool
     var enabled = true
 
+    /// From the top of the light to the bottom of READ's letters (measured on screen, 2026-11-27).
+    static let inkHeight: CGFloat = 112.5
     /// Label line height at Panel.labelFont plus the 3 pt gap PanelButton uses between label and button.
     private static let labelBlock: CGFloat = Panel.labelLine + 3
     /// From the top of READ's button to the bottom of UTILITY's button.
@@ -181,8 +183,6 @@ struct SendRocker: View {
                 .lineLimit(1).fixedSize()
                 .foregroundStyle(on ? Panel.label.opacity(0.55) : Panel.label)
         }
-        // SEND sits on the same line as READ's and the EFFECT PARAMETER buttons' labels
-        .padding(.top, FrontPanel.topRowInset - 5 - 3)
         .frame(width: 40)      // as wide as the housing, so the panel's right margin is measured from the switch itself
         .help(on ? "SEND: changes go to the SX-700 as you make them. Flip to READ (reads the patch now playing)."
                  : "READ: the editor only reads from the SX-700. Flip to SEND (reads the patch, then edits go live). "
@@ -418,7 +418,9 @@ struct FrontPanel: View {
                     SendRocker(on: $model.sendEnabled, enabled: !model.storeBusy)
                 }
             }
-            .padding(.top, drop)
+            // the light, SEND, the switch and READ, centred top to bottom on the blue panel (which runs 16 above
+            // this row and titleGap below it)
+            .padding(.top, max(0, (leftHeight + 16 + Self.titleGap - SendRocker.inkHeight) / 2 - 16))
         }
         .padding(.horizontal, 22)
         .padding(.top, 16)
@@ -503,7 +505,10 @@ struct FrontPanel: View {
                 VStack(spacing: 2) {
                     PanelKnob(value: $model.selectNumber) { model.knobPush() }
                     Text("NUMBER / VALUE").font(Panel.labelFont).foregroundStyle(Panel.label)
+                    // raised so it sits as far above the PARAMETER buttons as "◀ PARAMETER ▶" sits below them
+                    // (measured on screen, 2026-11-27); NUMBER / VALUE stays where it is
                     Text("ENTER (PUSH)").font(Panel.labelFont).foregroundStyle(Panel.label)
+                        .offset(y: -3.75)
                 }
                 Spacer(minLength: 0)
             }
@@ -518,6 +523,7 @@ struct FrontPanel: View {
             // bounds), centred top to bottom between the buttons and the panel's bottom edge
             ParameterLabel(width: 2 * PanelButton.columnWidth + 4 - 2 * PanelButton.buttonInset + 3)
                 .frame(height: max(bottomSpace, 1))
+                .offset(y: -0.75)          // measured: evens the gaps above and below to the pixel
                 .padding(.bottom, -FrontPanel.titleGap)
         }
         .frame(width: 2 * PanelButton.columnWidth + 4)
