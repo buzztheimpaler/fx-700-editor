@@ -550,6 +550,33 @@ enum LabelColumn { static let width: CGFloat = 230 }
 
 /// The algorithm's wiring, as in the manual (pp. 24-26): input, the five units by number with the effect each holds,
 /// side-by-side branches, output.
+/// One choice in an effect box's menu: highlighted while the mouse is over it, like a menu item.
+struct EffectChoiceRow: View {
+    let name: String
+    let color: Color
+    let current: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark").opacity(current ? 1 : 0)
+                Circle().fill(color).frame(width: 9, height: 9)
+                    .overlay(Circle().stroke(Color.white.opacity(hovering ? 0.9 : 0), lineWidth: 1))
+                Text(name)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(hovering ? Color.white : Color.primary)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(hovering ? Color.accentColor : Color.clear, in: RoundedRectangle(cornerRadius: 4))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}
+
 struct AlgorithmDiagram: View {
     let algorithm: Int
     let units: [Int]            // effector code in units 1...5
@@ -607,20 +634,11 @@ struct AlgorithmDiagram: View {
                              arrowEdge: .bottom) {
                         VStack(alignment: .leading, spacing: 2) {
                             ForEach([0, 3, 1, 2, 4], id: \.self) { choice in
-                                Button {
+                                EffectChoiceRow(name: Self.names[choice] ?? "?", color: Self.colors[choice] ?? .gray,
+                                                current: choice == e) {
                                     picking = nil
                                     if choice != e { onPick(k - 1, choice) }
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: "checkmark").opacity(choice == e ? 1 : 0)
-                                        Circle().fill(Self.colors[choice] ?? .gray).frame(width: 9, height: 9)
-                                        Text(Self.names[choice] ?? "?")
-                                        Spacer(minLength: 0)
-                                    }
-                                    .contentShape(Rectangle())
-                                    .padding(.horizontal, 8).padding(.vertical, 4)
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
                         .padding(6).frame(width: 170)
