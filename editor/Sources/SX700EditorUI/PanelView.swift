@@ -455,17 +455,22 @@ struct FrontPanel: View {
     /// level with COMMON ... WRITE, with "◀ PARAMETER ▶" under them.
     private func knobCluster(drop: CGFloat) -> some View {
         VStack(spacing: 0) {
-            // USER | PRESET above the knob (which bank the knob browses), then the knob and its labels
-            VStack(spacing: 4) {
+            // USER | PRESET at the top (which bank the knob browses); the knob and its labels centred between it and
+            // the PARAMETER buttons. The buttons' blank label line (12 + 3) is counted as gap, so the extra 15 below.
+            VStack(spacing: 0) {
                 BankSwitch(isPreset: $model.selectIsPreset)
-                PanelKnob(value: $model.selectNumber) { model.knobPush() }
+                    .padding(.top, -3.5)
+                Spacer(minLength: 0)
                 VStack(spacing: 2) {
+                    PanelKnob(value: $model.selectNumber) { model.knobPush() }
                     Text("NUMBER / VALUE").font(Panel.labelFont).foregroundStyle(Panel.label)
                     Text("ENTER (PUSH)").font(Panel.labelFont).foregroundStyle(Panel.label)
                 }
+                Spacer(minLength: 0)
             }
+            .frame(height: FrontPanel.secondRowY + drop + 15, alignment: .top)
+            .padding(.bottom, -15)
             // from the panel's top down to the PARAMETER buttons, which stay level with COMMON ... WRITE
-            .frame(height: FrontPanel.secondRowY + drop, alignment: .center)
             HStack(spacing: 4) {
                 PanelButton(title: " ", help: "Previous page") { model.stepPage(-1) }
                 PanelButton(title: " ", help: "Next page") { model.stepPage(1) }
