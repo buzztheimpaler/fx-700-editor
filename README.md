@@ -61,9 +61,20 @@ swift run SX700Editor      # opens the app
 ## Where we left off (2026-11-27)
 
 **Start of next session, in order:**
-1. If not yet done: rebuild the plugin on the owner's go-ahead and check in Logic that names show at once while
-   browsing (Presets always; User patches after the background read, about 75 s after the first READ).
-2. Logic automation (agreed next feature), then perhaps a patch librarian.
+1. The plugin was rebuilt at the end of 2026-11-27 (auval passed) but **not yet checked in Logic**: quit and reopen
+   Logic, then check (a) dragging the LCD number on COMMON no longer lags (the knob/LCD state and the log now have
+   their own objects, so only the front panel redraws), (b) during the first minute of background name reads,
+   stopping on a far patch shows its name within about a second (it jumps the queue), (c) the footer message is
+   green while showing the playing patch, with no source label in the corner.
+2. **Owner's next change:** the knob and the LCD-number drag cycle endlessly through all 256 patches:
+   U001…U128 → P001…P128 → back to U001 (and the reverse going down), with the USER / PRESET switch following
+   the bank as it crosses over, and the knob drawing to match. (Today both stop at 1 and 128 within one bank.)
+3. Logic automation (agreed next feature), then perhaps a patch librarian.
+
+Earlier on 2026-11-27, also done and in that build: effect boxes in the algorithm drawing open a native menu
+(Effect order row, box numbers and menu descriptions removed; algorithm menu narrow, drawing beside it); NAME
+toggles naming (lit while naming); the SEND/READ rocker reads again when its pressed side is pressed; the blink
+waits for the knob to rest a beat. 35 tests.
 
 **Patch names (2026-11-27, code done, 34 tests):** all 128 Presets read once (identical to the factory User
 patches) and built in; the plugin reads every User patch's name in the background after its first successful read
