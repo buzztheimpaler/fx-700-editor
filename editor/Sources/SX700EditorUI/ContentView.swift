@@ -164,33 +164,37 @@ public struct ContentView: View {
         let c1 = p.algorithm == 18
         let editable = !c1 && !model.storeBusy && (!model.editsGoToUnit || model.sendEnabled)
         return page("COMMON") {
-            HStack(spacing: 8) {
-                Text("Algorithm").frame(width: LabelColumn.width, alignment: .leading)
-                if editable {
-                    Picker("", selection: Binding(get: { p.algorithm }, set: { model.setAlgorithm($0) })) {
-                        ForEach(0..<18, id: \.self) { a in
-                            Text(Tables.algorithms[a] + "  " + Algorithms.description(a)).tag(a)
-                                .disabled(Algorithms.conflict(p, algorithm: a) != nil)
-                        }
-                    }
-                    .labelsHidden().fixedSize()
-                } else {
-                    Text(algo + "  " + Algorithms.description(p.algorithm))
-                }
-            }
+            // the name column holds "Algorithm" and the A / B rules; then a small menu of algorithm names, and the
+            // drawing beside it (it shows the wiring, so the menu needs no descriptions)
             HStack(alignment: .top, spacing: 8) {
-                // the A and B rules (only what each one can't use) sit in the label column, beside the drawing
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Algorithm")
                     LeftNote(text: Algorithms.notAllowedNote(.a) + ".")
                     LeftNote(text: Algorithms.notAllowedNote(.b) + ".")
                     if c1 { LeftNote(text: "C1: Delay and Modulation combined; fixed here.") }
                 }
-                // click a box to choose its effect (replaces the old Effect order row)
+                .frame(width: LabelColumn.width, alignment: .leading)
+                if editable {
+                    Picker("", selection: Binding(get: { p.algorithm }, set: { model.setAlgorithm($0) })) {
+                        ForEach(0..<18, id: \.self) { a in
+                            Text(Tables.algorithms[a]).tag(a)
+                                .disabled(Algorithms.conflict(p, algorithm: a) != nil)
+                        }
+                    }
+                    .labelsHidden().fixedSize()
+                    .help("The algorithm: how the five effects are wired (drawn on the right)")
+                } else {
+                    Text(algo)
+                }
+                // click a box to choose its effect
                 AlgorithmDiagram(algorithm: p.algorithm, units: p.units,
                                  onPick: editable && p.units.allSatisfy({ (0...4).contains($0) })
                                     ? { unit, effector in model.placeEffector(effector, inUnit: unit) } : nil)
+                    .padding(.leading, 10)
             }
             .padding(.vertical, 4)
+            // one line between the algorithm and the three control assigns
+            Divider().padding(.vertical, 2)
             ForEach(0..<3, id: \.self) { ControlAssignView(assign: $0, patch: p) }
         }
     }
@@ -392,7 +396,6 @@ struct ControlAssignView: View {
         let tspec = ControlAssign.spec(forTarget: target, in: patch)
         let canSendTarget = !model.editsGoToUnit || model.sendEnabled
         VStack(alignment: .leading, spacing: 4) {
-            Divider().padding(.vertical, 2)
             HStack(spacing: 8) {
                 Text("Control \(assign + 1)").frame(width: LabelColumn.width, alignment: .leading)
                 if canSendTarget {
@@ -597,7 +600,7 @@ struct AlgorithmDiagram: View {
             let e = units.indices.contains(k - 1) ? units[k - 1] : -1
             guard let onPick else { return AnyView(box(Self.names[e] ?? "?", e)) }
             return AnyView(
-                Button { picking = k } label: { box((Self.names[e] ?? "?") + "  ▾", e) }
+                Button { picking = k } label: { box(Self.names[e] ?? "?", e, menu: true) }
                     .buttonStyle(.plain)
                     .help("Choose the effect for this place; the effect already there swaps with it")
                     .popover(isPresented: Binding(get: { picking == k }, set: { if !$0 { picking = nil } }),
@@ -657,8 +660,12 @@ struct AlgorithmDiagram: View {
         Text(t).font(.caption.weight(.semibold)).foregroundStyle(.secondary).fixedSize().padding(.trailing, 2)
     }
 
-    private func box(_ t: String, _ effector: Int) -> some View {
-        Text(t).font(.callout.weight(.medium)).lineLimit(1).fixedSize()
+    /// `menu`: the box opens a menu, shown by a down arrow after the name.
+    private func box(_ t: String, _ effector: Int, menu: Bool = false) -> some View {
+        HStack(spacing: 6) {
+            Text(t).font(.callout.weight(.medium)).lineLimit(1).fixedSize()
+            if menu { Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).opacity(0.85) }
+        }
             .padding(.horizontal, 8).frame(height: 28)
             .background((Self.colors[effector] ?? .gray).opacity(0.25), in: RoundedRectangle(cornerRadius: 5))
             .overlay(RoundedRectangle(cornerRadius: 5).stroke((Self.colors[effector] ?? .gray).opacity(0.9), lineWidth: 1.5))
