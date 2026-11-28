@@ -253,6 +253,37 @@ private struct KnobInput: NSViewRepresentable {
     }
 }
 
+/// "SX-700  STUDIO EFFECTS EDITOR" sized so the line is exactly `width` wide (the LCD bezel): it's drawn once,
+/// hidden, at a size near the final one, measured, and then drawn at the size that fills the width.
+struct PanelTitle: View {
+    let width: CGFloat
+    @State private var measured: CGFloat = 0
+    private static let probe: CGFloat = 28
+    /// "STUDIO EFFECTS EDITOR" relative to "SX-700", as on the original panel artwork (10.5 to 17).
+    private static let smallRatio: CGFloat = 10.5 / 17
+
+    private func line(_ size: CGFloat) -> some View {
+        (Text("SX-700").font(.system(size: size, weight: .black).width(.expanded))
+         + Text("  ").font(.system(size: size))
+         + Text("STUDIO EFFECTS EDITOR").font(.system(size: size * Self.smallRatio, weight: .heavy).width(.expanded)))
+            .lineLimit(1).fixedSize()
+    }
+
+    var body: some View {
+        // + 3: the final R has about 3 pt of built-in space after it, so its ink would stop short of the edge
+        line(measured > 0 ? Self.probe * (width + 3) / measured : Self.probe)
+            .foregroundStyle(Panel.label)
+            .opacity(measured > 0 ? 1 : 0)
+            .frame(width: width, alignment: .leading)
+            .background(alignment: .leading) {
+                line(Self.probe).hidden()
+                    .background(GeometryReader { g in
+                        Color.clear.onAppear { measured = g.size.width }
+                    })
+            }
+    }
+}
+
 /// The front panel: display, EFFECT PARAMETER buttons, patch number, READ / UTILITY, and SEND.
 struct FrontPanel: View {
     /// The size the panel is laid out at; ScaledPanel shrinks it to fit narrower windows.
@@ -280,13 +311,8 @@ struct FrontPanel: View {
                                           onKey: { model.lcdKey($0) },
                                           onResign: { model.cancelLCDEntry() }))
                 .help("Click the patch number to type one (Return selects it). Click the name to rename the patch.")
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("SX-700").font(.system(size: 17, weight: .black).width(.expanded))
-                    Text("STUDIO EFFECTS EDITOR").font(.system(size: 10.5, weight: .heavy).width(.expanded))
-                        .lineLimit(1).fixedSize()
-                }
-                .foregroundStyle(Panel.label)
-                .fixedSize()
+                // the title spans the bezel exactly, left edge to right edge
+                PanelTitle(width: LCDBezel.width(dot: 3.8))
             }
             .fixedSize()
             effectParameter

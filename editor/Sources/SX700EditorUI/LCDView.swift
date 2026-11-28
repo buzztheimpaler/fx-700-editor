@@ -176,6 +176,11 @@ struct LCDBezel: View {
     var dot: CGFloat = 3.6
     var onTap: ((Int, Int)?) -> Void = { _ in }
 
+    /// The bezel's outside width for a dot size (the display plus its padding).
+    static func width(dot: CGFloat) -> CGFloat {
+        LCDView(screen: .text("", ""), dot: dot).size.width + 2 * dot * 2.2
+    }
+
     var body: some View {
         LCDView(screen: screen, dot: dot, onTap: onTap)
             .padding(dot * 2.2)
