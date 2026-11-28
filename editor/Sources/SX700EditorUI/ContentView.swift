@@ -181,17 +181,12 @@ public struct ContentView: View {
                 }
             }
             HStack(alignment: .top, spacing: 8) {
-                // the A/B/C1 rule sits in the label column, beside the drawing; the full list is in the tooltip
-                LeftNote(text: Algorithms.family(p.algorithm) == .a
-                         ? "A: every Delay type and Quad 3D, fewer Modulation types."
-                         : Algorithms.family(p.algorithm) == .b
-                           ? "B: every Modulation type, fewer Delay types, no Quad 3D."
-                           : "C1: Delay and Modulation combined; fixed here.")
-                    .help(Algorithms.family(p.algorithm) == .a
-                          ? "A algorithms: Modulation up to 2 Voices Pitch Shifter; every Delay type; RSS including Quad 3D."
-                          : Algorithms.family(p.algorithm) == .b
-                            ? "B algorithms: every Modulation type; Delay only Simple, 3 Tap, 4 Tap or Stereo; RSS without Quad 3D."
-                            : "C1: EQ, then Delay and Modulation combined (4 Tap Delay + 4 Voices Pitch Shifter), then Reverb and RSS side by side.")
+                // the A and B rules (only what each one can't use) sit in the label column, beside the drawing
+                VStack(alignment: .leading, spacing: 4) {
+                    LeftNote(text: Algorithms.notAllowedNote(.a) + ".")
+                    LeftNote(text: Algorithms.notAllowedNote(.b) + ".")
+                    if c1 { LeftNote(text: "C1: Delay and Modulation combined; fixed here.") }
+                }
                 AlgorithmDiagram(algorithm: p.algorithm, units: p.units)
             }
             .padding(.vertical, 4)
@@ -211,7 +206,6 @@ public struct ContentView: View {
                     }
                 }
             }
-            LeftNote(text: c1 ? "C1: the order is fixed." : "Effects swap places if changed.")
             ForEach(0..<3, id: \.self) { ControlAssignView(assign: $0, patch: p) }
         }
     }
@@ -514,7 +508,7 @@ struct TypePicker: View {
     var body: some View {
         let choices = model.typeChoices(block: block)
         let editable = model.editsGoToUnit && model.sendEnabled && choices.contains(current)
-        let notes = [editable ? "Shared settings carry over; the rest start from defaults."
+        let notes = [editable ? "Shared settings carry over."
                      : choices.isEmpty ? "C1 types can't be changed here."
                      : "Change the type in SEND, on the patch playing."] + extraNotes
         VStack(alignment: .leading, spacing: 3) {

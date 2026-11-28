@@ -64,6 +64,21 @@ public enum Algorithms {
         }
     }
 
+    /// What an A or B algorithm can't use, from `allowedTypes` (C1-only types left out), e.g.
+    /// "B: no Quad Delay, Ducking Delay, Band Pass Delay or Quad 3D".
+    public static func notAllowedNote(_ family: Family) -> String {
+        let all: [(String, [String])] = [("MOD", Array(Names.modulationTypes.prefix(10))),
+                                         ("DELAY", Array(Names.delayTypes.prefix(7))), ("RSS", Names.rssTypes)]
+        var names: [String] = []
+        for (block, list) in all {
+            let ok = allowedTypes(block: block, family: family)
+            names += list.indices.filter { !ok.contains($0) }.map { list[$0] }
+        }
+        let label = family == .a ? "A" : family == .b ? "B" : "C1"
+        guard let last = names.popLast() else { return label + ": every type" }
+        return label + ": no " + (names.isEmpty ? last : names.joined(separator: ", ") + " or " + last)
+    }
+
     /// Why the patch's current effect types don't fit an algorithm, or nil if they do.
     public static func conflict(_ p: Patch, algorithm: Int) -> String? {
         let fam = family(algorithm)

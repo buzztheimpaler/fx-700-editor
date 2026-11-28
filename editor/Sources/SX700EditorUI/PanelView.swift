@@ -83,9 +83,18 @@ struct PanelButton: View {
         VStack(spacing: 3) {
             Text(title)
                 .font(Panel.labelFont)
-                .foregroundStyle(labelColor)
+                .foregroundStyle(glow && !onSilver ? Color.black : labelColor)
                 .lineLimit(1).fixedSize()
                 .frame(height: 12)          // same label line as the rocker's SEND / READ
+                // the page shown: dark text on a lit pill, like the USER / PRESET switch, so it can't be missed
+                .padding(.horizontal, glow && !onSilver ? 4 : 0)
+                .background {
+                    if glow && !onSilver {
+                        RoundedRectangle(cornerRadius: 3).fill(LCDView.lit)
+                            .padding(.vertical, -1.5)
+                            .shadow(color: LCDView.lit.opacity(0.6), radius: 3)
+                    }
+                }
             Button(action: action) {
                 ZStack {
                     // the button body: dark rubber, always
