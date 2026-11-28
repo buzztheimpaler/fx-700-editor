@@ -16,7 +16,7 @@ public final class EditorViewController: AUViewController, AUAudioUnitFactory {
 
     public override func loadView() {
         view = NSView(frame: NSRect(x: 0, y: 0, width: 1180, height: 820))
-        preferredContentSize = NSSize(width: 1180, height: 820)
+        preferredContentSize = NSSize(width: 1150, height: 820)   // the panel is about 1146 wide
         attachEditor()
     }
 

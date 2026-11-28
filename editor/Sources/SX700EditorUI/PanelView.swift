@@ -314,10 +314,17 @@ struct FrontPanel: View {
     static let topRowInset: CGFloat = 24
     /// Space above and below the title under the LCD (the title is laid out as tall as its capitals).
     static let titleGap: CGFloat = 12
+    /// The plate and its two button rows: from the plate's top to the bottom of the second row's buttons.
+    static let rowsHeight: CGFloat = secondRowY + 12 + 3 + 15
     @EnvironmentObject var model: EditorModel
     @State private var showWrite = false
+    /// Height of the LCD + title column, which sets the panel's height.
+    @State private var leftHeight: CGFloat = 0
 
     var body: some View {
+        // the plate and both button rows (and BYPASS / UTILITY, SEND / READ with them) sit centred top to bottom;
+        // the knob's column starts at the top, so USER / PRESET and the knob fit above the PARAMETER buttons
+        let drop = max(0, (leftHeight - Self.rowsHeight) / 2)
         HStack(alignment: .top, spacing: 18) {
             VStack(alignment: .leading, spacing: FrontPanel.titleGap) {
                 // while the knob points at another patch the name row blinks until the knob is pushed, as on the unit.
@@ -345,9 +352,11 @@ struct FrontPanel: View {
                 PanelTitle(width: LCDBezel.width(dot: 3.8))
             }
             .fixedSize()
-            effectParameter
-            knobCluster
-            bankCluster
+            .background(GeometryReader { g in
+                Color.clear.onAppear { leftHeight = g.size.height }.onChange(of: g.size.height) { leftHeight = $0 }
+            })
+            effectParameter.padding(.top, drop)
+            knobCluster(drop: drop)
             VStack(spacing: 0) {
                 // BYPASS where it is on the unit (level with the EFFECT PARAMETER buttons). Reloading moved to the
                 // knob's push. UTILITY is level with COMMON ... WRITE.
@@ -361,12 +370,16 @@ struct FrontPanel: View {
                     model.showUtility = true
                 }
             }
+            .padding(.top, drop)
             // `--preview-send` (standalone app, screenshots only): draws the rocker in SEND without switching SEND on
-            if !model.host.isPlugin && CommandLine.arguments.contains("--preview-send") {
-                SendRocker(on: .constant(true)).allowsHitTesting(false)   // drawn normally, can't be clicked
-            } else {
-                SendRocker(on: $model.sendEnabled, enabled: !model.storeBusy)
+            Group {
+                if !model.host.isPlugin && CommandLine.arguments.contains("--preview-send") {
+                    SendRocker(on: .constant(true)).allowsHitTesting(false)   // drawn normally, can't be clicked
+                } else {
+                    SendRocker(on: $model.sendEnabled, enabled: !model.storeBusy)
+                }
             }
+            .padding(.top, drop)
         }
         .padding(.horizontal, 22)
         .padding(.top, 16)
@@ -440,14 +453,19 @@ struct FrontPanel: View {
 
     /// As on the unit: the knob in the middle, its label under it, and the two PARAMETER buttons directly below,
     /// level with COMMON ... WRITE, with "◀ PARAMETER ▶" under them.
-    private var knobCluster: some View {
+    private func knobCluster(drop: CGFloat) -> some View {
         VStack(spacing: 0) {
-            VStack(spacing: 2) {
+            // USER | PRESET above the knob (which bank the knob browses), then the knob and its labels
+            VStack(spacing: 4) {
+                BankSwitch(isPreset: $model.selectIsPreset)
                 PanelKnob(value: $model.selectNumber) { model.knobPush() }
-                Text("NUMBER / VALUE").font(Panel.labelFont).foregroundStyle(Panel.label)
-                Text("ENTER (PUSH)").font(Panel.labelFont).foregroundStyle(Panel.label)
+                VStack(spacing: 2) {
+                    Text("NUMBER / VALUE").font(Panel.labelFont).foregroundStyle(Panel.label)
+                    Text("ENTER (PUSH)").font(Panel.labelFont).foregroundStyle(Panel.label)
+                }
             }
-            .frame(height: FrontPanel.secondRowY, alignment: .top)
+            // from the panel's top down to the PARAMETER buttons, which stay level with COMMON ... WRITE
+            .frame(height: FrontPanel.secondRowY + drop, alignment: .center)
             HStack(spacing: 4) {
                 PanelButton(title: " ", help: "Previous page") { model.stepPage(-1) }
                 PanelButton(title: " ", help: "Next page") { model.stepPage(1) }
@@ -463,23 +481,6 @@ struct FrontPanel: View {
         .frame(width: 2 * PanelButton.columnWidth + 4)
     }
 
-    /// Which bank the knob browses: USER | PRESET, and SELECT (level with the second row). The number itself shows
-    /// on the LCD while browsing, as on the unit.
-    private var bankCluster: some View {
-        VStack(alignment: .center, spacing: 0) {
-            VStack(alignment: .center, spacing: 6) {
-                BankSwitch(isPreset: $model.selectIsPreset)
-            }
-            // level with the BYPASS button: its label line (12) + gap (3) under the top-row inset, centred on the
-            // 15-high button
-            .padding(.top, FrontPanel.topRowInset + 15 - 1)
-            .frame(height: FrontPanel.secondRowY, alignment: .top)
-            PanelButton(title: "SELECT", help: "Select this patch on the unit, then read it into the editor "
-                        + "(same as pushing the knob)") {
-                model.selectOnUnit()
-            }
-        }
-    }
 }
 
 /// USER / PRESET: which bank the knob and number field choose from. Both words are always shown; the chosen one

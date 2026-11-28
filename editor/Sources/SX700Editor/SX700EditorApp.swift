@@ -24,10 +24,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.async {
             guard let w = NSApp.windows.first(where: { $0.isVisible && $0.frame.height > 200 }),
                   let screen = NSScreen.main else { return }
-            // `--window-width N` (testing): open at a given width, e.g. narrower than the panel's natural 1160.
+            // `--window-width N` (testing): open at a given width, e.g. narrower than the panel's natural ~1146.
             let args = CommandLine.arguments
             let asked = args.firstIndex(of: "--window-width").flatMap { i in i + 1 < args.count ? Double(args[i + 1]) : nil }
-            let size = NSSize(width: min(asked ?? 1220, screen.visibleFrame.width - 40),
+            let size = NSSize(width: min(asked ?? 1150, screen.visibleFrame.width - 40),
                               height: min(900, screen.visibleFrame.height - 40))
             w.setFrame(NSRect(x: screen.visibleFrame.midX - size.width / 2, y: screen.visibleFrame.midY - size.height / 2,
                               width: size.width, height: size.height), display: true)
