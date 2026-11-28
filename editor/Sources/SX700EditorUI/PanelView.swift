@@ -262,16 +262,30 @@ struct PanelTitle: View {
     /// "STUDIO EFFECTS EDITOR" relative to "SX-700", as on the original panel artwork (10.5 to 17).
     private static let smallRatio: CGFloat = 10.5 / 17
 
+    private static func font(_ size: CGFloat, _ weight: NSFont.Weight) -> NSFont {
+        NSFont.systemFont(ofSize: size, weight: weight, width: .expanded)
+    }
+
+    /// Both parts with the tops of their capitals level (the title has no lowercase letters or descenders).
     private func line(_ size: CGFloat) -> some View {
-        (Text("SX-700").font(.system(size: size, weight: .black).width(.expanded))
-         + Text("  ").font(.system(size: size))
-         + Text("STUDIO EFFECTS EDITOR").font(.system(size: size * Self.smallRatio, weight: .heavy).width(.expanded)))
-            .lineLimit(1).fixedSize()
+        let small = size * Self.smallRatio
+        return HStack(alignment: .capTop, spacing: size * 0.5) {
+            Text("SX-700").font(.system(size: size, weight: .black).width(.expanded))
+                .alignmentGuide(.capTop) { $0[.firstTextBaseline] - Self.font(size, .black).capHeight }
+            Text("STUDIO EFFECTS EDITOR").font(.system(size: small, weight: .heavy).width(.expanded))
+                .alignmentGuide(.capTop) { $0[.firstTextBaseline] - Self.font(small, .heavy).capHeight }
+        }
+        .lineLimit(1).fixedSize()
     }
 
     var body: some View {
         // + 3: the final R has about 3 pt of built-in space after it, so its ink would stop short of the edge
-        line(measured > 0 ? Self.probe * (width + 3) / measured : Self.probe)
+        let size = measured > 0 ? Self.probe * (width + 3) / measured : Self.probe
+        let f = Self.font(size, .black)
+        // laid out exactly as tall as the capitals, so the gaps above and below are what the panel sets
+        line(size)
+            .offset(y: -(f.ascender - f.capHeight))
+            .frame(height: f.capHeight, alignment: .top)
             .foregroundStyle(Panel.label)
             .opacity(measured > 0 ? 1 : 0)
             .frame(width: width, alignment: .leading)
@@ -284,6 +298,12 @@ struct PanelTitle: View {
     }
 }
 
+extension VerticalAlignment {
+    /// The top of the capital letters.
+    private enum CapTop: AlignmentID { static func defaultValue(in d: ViewDimensions) -> CGFloat { d[.top] } }
+    static let capTop = VerticalAlignment(CapTop.self)
+}
+
 /// The front panel: display, EFFECT PARAMETER buttons, patch number, READ / UTILITY, and SEND.
 struct FrontPanel: View {
     /// The size the panel is laid out at; ScaledPanel shrinks it to fit narrower windows.
@@ -292,12 +312,14 @@ struct FrontPanel: View {
     /// 24 down inside the plate.
     static let secondRowY: CGFloat = 78
     static let topRowInset: CGFloat = 24
+    /// Space above and below the title under the LCD (the title is laid out as tall as its capitals).
+    static let titleGap: CGFloat = 12
     @EnvironmentObject var model: EditorModel
     @State private var showWrite = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 18) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: FrontPanel.titleGap) {
                 // while the knob points at another patch the name row blinks until the knob is pushed, as on the unit.
                 // Click the number to type a patch number, or the name row to rename.
                 LCDBezel(screen: model.lcd(blinkOn: model.blinkOn), dot: 3.8) { cell in
@@ -339,7 +361,8 @@ struct FrontPanel: View {
             }
         }
         .padding(.horizontal, 22)
-        .padding(.vertical, 16)
+        .padding(.top, 16)
+        .padding(.bottom, FrontPanel.titleGap)      // the title sits centred between the bezel and the panel's edge
     }
 
     private var effectParameter: some View {
